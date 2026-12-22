@@ -110,10 +110,26 @@ try {
   assert.ok((await offline.locator('#ram [data-id="5"]').getAttribute('style')).includes('4 / 5'));
   await offline.tap('[data-id="4"]');
   await offline.tap('[data-act="run"]');
+  // Diagnostic only. VM load and display refresh vary between runners.
+  const cadence = await offline.evaluate(() => new Promise(resolve => {
+    const samples = [];
+    let start, prev;
+    function frame(now) {
+      start ??= now;
+      if (prev) samples.push(now-prev);
+      prev = now;
+      if (now-start < 1500) return requestAnimationFrame(frame);
+      samples.sort((a,b) => a-b);
+      resolve({frames:samples.length, ms:now-start, p95:samples[Math.floor(samples.length*.95)], over50:samples.filter(t=>t>50).length});
+    }
+    requestAnimationFrame(frame);
+  }));
+  console.log('Active play frame sample', JSON.stringify(cadence));
   await offline.locator('.sync').waitFor();
   await offline.tap('.sync');
   assert.equal(await offline.locator('#points').textContent(),'50 pts');
   await offline.keyboard.press('Escape');
+  assert.ok(await offline.locator('dialog[open]').isVisible());
   await offline.click('[data-do="settings"]');
   await offline.click('dialog [data-do="motion"]');
   await offline.click('dialog .wide');

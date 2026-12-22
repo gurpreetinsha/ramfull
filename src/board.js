@@ -188,7 +188,7 @@ export class Board {
     const active = d.active === t.id, queued = d.next === t.id;
     const urgent = t.due - d.time <= 100 && t.cost >= 0;
     const bonus = active && d.canSync;
-    const signature = [t.zone, t.at, t.name, active, queued, urgent, bonus, this.selected === t.id].join('/');
+    const signature = [t.zone, t.at, t.name, active, queued, urgent, bonus, !!t.prep, this.selected === t.id].join('/');
     if (node.dataset.state !== signature) {
       node.dataset.state = signature;
       const ram = t.zone === 'ram';
@@ -287,7 +287,11 @@ export class Board {
 
   key(event) {
     const key = event.key.toLowerCase();
-    if (key === 'escape' || key === 'p') return this.openModal('pause');
+    if (key === 'escape' || key === 'p') {
+      // Otherwise Chrome also sends a native cancel to the newly opened dialog.
+      event.preventDefault();
+      return this.openModal('pause');
+    }
     if (key === 's' && this.day.sync()) return this.render();
     const action = { ' ':'run', o:'store', x:'split', f:'focus', r:'rest' }[key];
     if (action) {
