@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 const server = spawn(process.execPath, ['serve.js'], {stdio:['ignore','pipe','inherit']});
 await once(server.stdout,'data');
 let browser;
+const clipped = [];
 try {
   await mkdir('screenshots', {recursive:true});
   browser = await chromium.launch();
@@ -35,25 +36,40 @@ try {
         el => el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2
       ).map(el => [el.className,el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]));
       console.log(width,scene,JSON.stringify(overflow));
-      assert.deepEqual(overflow, [], width+'px '+scene+' overflow');
+      if (overflow.length) clipped.push({width,scene,overflow});
     };
     await shot('menu');
     await page.click('[data-do=start]');
     await shot('board');
     assert.equal(await page.locator('#ram .task').count(),4);
+    assert.equal(await page.locator('.selected').count(),0);
+    assert.equal(await page.locator('.task .due-rail').count(),7);
+    assert.equal(await page.locator('.task .deadline').count(),0);
+    await page.click('[data-id="5"]');
     await page.click('[data-id="3"]');
+    await shot('selected');
+    await page.keyboard.press('x');
+    await page.keyboard.press('f');
+    await page.keyboard.press('o');
+    assert.equal(await page.locator('dialog[open]').count(),0);
+    await page.clock.runFor(29900);
+    assert.equal(await page.locator('#tools:visible,#storage:visible').count(),0);
+    await page.clock.runFor(100);
+    assert.equal(await page.locator('#tools button:visible').count(),2);
+    assert.ok(await page.locator('[data-act=rest]').isHidden());
+    await shot('tools');
     await page.click('[data-act=split]');
     await shot('split');
     await page.click('[data-do=split]');
-    assert.equal(await page.locator('#energy').textContent(),'89/100');
+    assert.equal(await page.locator('#energy').textContent(),'89');
     await page.click('[data-do=pause]');
     const frozen = await page.locator("#time").textContent();
     await page.clock.runFor(2000);
     assert.equal(await page.locator("#time").textContent(), frozen);
     assert.ok(await page.locator('dialog').isVisible());
     await page.click('.dialog-body [data-do=back]');
-    await page.click('[data-id="5"]');
-    await page.click('[data-act=store]');
+    await page.dragAndDrop('#ram [data-id="5"]', '.rack');
+    await shot('shelf');
     assert.equal(await page.locator('#stored .task').count(),1);
     await page.click('#stored .task');
     await page.keyboard.press('Space');
@@ -62,7 +78,7 @@ try {
     await page.keyboard.press('r');
     await shot('running');
     // Analysis, code and payment expire by 47s even when Sam is queued.
-    await page.clock.runFor(55000);
+    await page.clock.runFor(35000);
     assert.equal(await page.locator('.report h1').getAttribute('aria-label'),'Day failed');
     await shot('loss');
     await page.click('[data-do=retry]');
@@ -77,12 +93,16 @@ try {
         const actions = [];
         const jobs = model.tasks.filter(t => t.cost >= 0).sort((a,b) => a.due-b.due);
         for (const t of jobs) if (t.zone === 'inbox' && model.place(t.id)) actions.push(t.id);
-        if (!model.cooldown && jobs.length >= 3 && model.concentrate()) actions.push('focus');
+
         const job = jobs.find(t => t.zone === 'ram' && t.id !== model.active);
         if (!model.active && job && job.cost > model.energy && model.takeBreak()) actions.push('rest');
         if (job && !model.next && model.run(job.id)) actions.push(job.id,'run');
         await page.evaluate(steps => {
-          for (const key of steps) document.querySelector('[data-' + (typeof key === 'number' ? 'id' : 'act') + '="' + key + '"]').click();
+          for (const key of steps) {
+            const el = document.querySelector('[data-' + (typeof key === 'number' ? 'id' : 'act') + '="' + key + '"]');
+            if (!el || el.hidden || el.disabled) throw new Error('Action unavailable ' + key);
+            if (!el.classList.contains('selected')) el.click();
+          }
         }, actions);
         for (let j=0;j<10;j++) model.step();
         await page.clock.runFor(1000);
@@ -108,12 +128,10 @@ try {
   await offline.tap('[data-do=enterCode]');
   await offline.dragAndDrop('#inbox [data-id="5"]', '[data-cell="22"]');
   assert.ok((await offline.locator('#ram [data-id="5"]').getAttribute('style')).includes('4 / 5'));
-  await offline.dragAndDrop('#ram [data-id="5"]', '#stored');
-  assert.equal(await offline.locator('#stored .task').count(),1);
-  await offline.tap('#stored .task');
+  assert.ok(await offline.locator('#storage').isHidden());
   assert.equal(await offline.locator('#stored .task').count(),0);
   await offline.tap('[data-id="4"]');
-  await offline.tap('[data-act="run"]');
+  await offline.tap('[data-id="4"]');
   // Diagnostic only. VM load and display refresh vary between runners.
   const cadence = await offline.evaluate(() => new Promise(resolve => {
     const samples = [];
@@ -143,6 +161,7 @@ try {
   await offline.click('[data-do=menu]');
   assert.ok(await offline.locator('.launcher').isVisible());
   assert.deepEqual(faults,[]);
+  assert.deepEqual(clipped,[]);
 } finally {
   await browser?.close();
   server.kill();

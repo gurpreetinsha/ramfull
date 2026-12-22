@@ -1,65 +1,66 @@
 import { icon } from './art.js';
-import { DAY, SLOTS, COLS, canPlace, clock } from './game.js';
+import { DAY, GOAL, COLS, SLOTS, MAX_MISSES, SIZE, canPlace } from './game.js';
+import { deadline, primary, runTicks, INTRO, toolsFor, usedSlots } from './board-state.js';
 
 const seconds = ticks => Math.ceil(ticks / 10) + 's';
 const two = n => String(n).padStart(2, '0');
 const put = (el, value) => { if (el.textContent !== value) el.textContent = value; };
-const bar = (key, name, id) =>
-  `<header>${icon(key)} ${name}${id ? '<b id="' + id + '"></b>' : ''}</header>`;
+const disable = (el, value) => { if (el.disabled !== !!value) el.disabled = !!value; };
+const signed = cost => cost < 0 ? '+' + -cost : '-' + cost;
+const bar = (key, name, id) => `<header>${icon(key)}${name}<b id="${id}"></b></header>`;
 
 function layout(mode) {
-  const actions = [
-    ['run', 'play', 'Execute', 'yellow', 'Run or queue the selected task (Space)'],
-    ['store', 'folder', 'Offload', 'blue', 'Move to storage (O)'],
-    ['split', 'scissors', 'Fragment', 'lilac', 'Divide into smaller parts (X)'],
-    ['focus', 'moon', 'Focus', 'pink', '50% faster for 18 seconds (F)'],
-    ['rest', 'tea', 'Rest', 'mint', 'Pause work for 5 seconds to gain 25 energy (R)']
+  const utilities = [
+    ['store', 'folder', 'Offload', 'Restore from Storage with 2s extra prep (O)'],
+    ['split', 'scissors', 'Fragment', 'Split without extra energy cost (X)'],
+    ['focus', 'moon', 'Focus', '50% faster for 18s, 45s between uses (F)'],
+    ['rest', 'tea', 'Rest', 'Pause work for 5s to restore up to 25 energy (R)']
   ];
   const tiles = Array.from({length:SLOTS}, (_,i) =>
     `<div data-cell="${i}" style="grid-area:${Math.floor(i/COLS)+1}/${i%COLS+1}"></div>`).join('');
   return `<div class="dusk"></div><div class="canvas">
-  <header class="hud">
-    <span class="brand">${icon('chip')} ${mode === 'daily' ? 'Daily' : mode === 'shared' ? 'Duel' : 'BrainOS'}</span>
-    <span>${icon('check')} Work <b id="work"></b></span>
-    <span>! Missed <b id="missed"></b></span>
-    <span>${icon('sand')}<b id="time"></b><em>left</em></span>
-    <span class="clock">${icon('sun')}<b id="clock"></b></span>
-    <button class="key blue" data-do="pause" title="Pause (Esc)" aria-label="Pause">${icon('pause')}</button>
-  </header>
-  <div class="desk">
-    <section class="window incoming">
-      ${bar('arrow','Incoming','count')}
-      <div id="inbox"></div>
-      <div id="hint">Tap or drag into RAM</div>
-    </section>
-    <section class="window memory">
-      ${bar('ram','Working RAM','usage')}
-      <div id="ram">${tiles}</div>
-    </section>
-    <section class="window power">
-      ${bar('zap','Energy')}
-      <div class="battery"><div id="mood">${icon('charm')}</div><b id="energy"></b></div>
-      <div class="meter"><div id="fill"></div></div>
-    </section>
-    <section class="window disk">
+    <header class="hud">
+      <span class="brand">${icon('chip')} ${mode === 'daily' ? 'Daily' : mode === 'shared' ? 'Duel' : 'BrainOS'}</span>
+      <span class="work">${icon('check')} Work <b id="work"></b></span>
+      <span class="missed">Missed <b id="missed"></b></span>
+      <span class="battery" aria-label="Energy">${icon('zap')}<span class="meter"><i id="fill"></i></span><b id="energy"></b></span>
+      <span class="time">${icon('sand')}<b id="time"></b></span>
+      <button class="key blue" data-do="pause" title="Pause (Esc)" aria-label="Pause">${icon('pause')}</button>
+    </header>
+    <div class="desk">
+      <section class="window incoming" aria-label="Incoming">
+        ${bar('arrow','Incoming','count')}
+        <div id="inbox"></div>
+        <div id="hint"></div>
+      </section>
+      <section class="window memory" aria-label="Working RAM">
+        ${bar('ram','Working RAM','usage')}
+        <div id="ram">${tiles}</div>
+      </section>
+    </div>
+    <section class="window disk" id="storage" aria-label="Storage" hidden>
       ${bar('save','Storage','used')}
       <div id="stored"></div>
     </section>
-  </div>
-  <div class="rack">
-    <div class="detail"><span id="description"></span><span id="points"></span></div>
-    <footer>${actions.map(([key,sprite,name,color,title]) =>
-      `<button data-act="${key}" class="key ${color}" title="${title}">${icon(sprite)}<span>${name}</span>${key === 'run' ? icon('zap') : ''}<b></b></button>`
-    ).join('')}</footer>
-  </div>
+    <section class="rack" aria-label="Task actions">
+      <div class="detail">
+        <div id="mood">${icon('charm')}</div>
+        <div class="readout"><strong id="subject"></strong><div id="description"></div></div>
+        <span id="points"></span>
+      </div>
+      <div id="tools" hidden>${utilities.map(([key,sprite,label,title]) =>
+        `<button data-act="${key}" class="key" title="${title}">${icon(sprite)}<span>${label}</span><small></small></button>`
+      ).join('')}</div>
+      <button data-act="run" class="key yellow" aria-keyshortcuts="Space">${icon('play')}<span>Execute</span><b hidden></b></button>
+    </section>
   </div>`;
 }
-
 export class Board {
   constructor(root, day, services) {
     this.root = root;
     this.day = day;
-    this.selected = 2;
+    this.selected = null;
+    this.available = {};
     this.cards = new Map();
     this.play = services.play;
     this.openModal = services.openModal;
@@ -134,34 +135,43 @@ export class Board {
   render() {
     const d = this.day, ui = this.ui;
     this.effects();
-    if (!d.get(this.selected) || d.get(this.selected).zone !== 'ram') {
-      this.selected = d.tasks.filter(t => t.zone === 'ram' && t.id !== d.active && t.cost >= 0)
-        .sort((a,b) => a.due - b.due)[0]?.id ?? d.active ?? d.tasks.find(t => t.zone === 'ram')?.id;
+    if (d.get(this.selected)?.zone !== 'ram') this.selected = d.active ?? null;
+    const selected = d.get(this.selected);
+    this.available = toolsFor(d, selected);
+    const shown = Object.keys(this.available).filter(key => this.available[key]);
+    for (const key of Object.keys(this.available)) {
+      const button = this.actions[key];
+      if (button.hidden === this.available[key]) button.hidden = !this.available[key];
     }
+    if (ui.storage.hidden === this.available.store) ui.storage.hidden = !this.available.store;
+    if (ui.tools.hidden === !!shown.length) ui.tools.hidden = !shown.length;
+    this.root.classList.toggle('with-storage', this.available.store);
+    this.root.classList.toggle('with-tools', !!shown.length);
+    this.root.classList.toggle('many-tools', shown.length >= 3);
+    this.root.classList.toggle('has-selection', !!this.selected);
     const left = Math.ceil((DAY - d.time) / 10);
     put(ui.time, two(Math.floor(left/60)) + ':' + two(left%60));
-    put(ui.clock, clock(d.time));
-    put(ui.work, d.work + '/10');
-    put(ui.missed, d.missed + '/2');
-    ui.missed.classList.toggle('warning', d.missed === 2);
+    put(ui.work, d.work + '/' + GOAL);
+    put(ui.missed, d.missed + '/' + MAX_MISSES);
+    ui.missed.classList.toggle('warning', d.missed === MAX_MISSES);
     ui.time.classList.toggle('warning', left <= 20);
     const count = d.count('inbox');
-    put(ui.count, count + '/7');
-    ui.count.classList.toggle('warning', count >= 6);
+    put(ui.count, count + '/' + SIZE.inbox);
+    ui.count.classList.toggle('warning', count >= SIZE.inbox - 1);
     if (ui.inbox.dataset.count !== String(count)) ui.inbox.dataset.count = count;
-    put(ui.hint, count ? 'Tap or drag into RAM' : 'Inbox clear!');
-    put(ui.usage, d.tasks.reduce((s,t) => s + (t.zone === 'ram' ? t.size : 0),0) + '/24');
-    put(ui.used, d.count('stored') + '/4');
+    put(ui.hint, count ? 'Tap to load' : 'Inbox clear');
+    put(ui.usage, usedSlots(d) + '/' + SLOTS);
+    put(ui.used, d.count('stored') + '/' + SIZE.stored);
     put(ui.points, (d.streak > 1 ? d.streak + '× · ' : '') + d.score + ' pts');
+    ui.points.hidden = !d.score;
     const light = d.time >= 1500 ? 'night' : d.time >= 1100 ? 'sunset' : 'day';
-    if (this.sky.className !== 'dusk ' + light) {
-      this.sky.className = 'dusk ' + light;
-      this.root.querySelector('.clock svg').outerHTML = icon(light === 'night' ? 'night' : 'sun');
-    }
+    if (this.sky.className !== 'dusk ' + light) this.sky.className = 'dusk ' + light;
     if (ui.energy.dataset.value !== String(d.energy)) {
       ui.energy.dataset.value = d.energy;
-      put(ui.energy, d.energy + '/100');
+      put(ui.energy, String(d.energy));
+      ui.energy.setAttribute('aria-label', d.energy + ' of 100 energy');
       ui.fill.style.transform = 'scaleX(' + d.energy/100 + ')';
+      ui.energy.classList.toggle('warning', d.energy < 23);
       ui.fill.classList.toggle('low',d.energy < 23);
       const mood = d.energy < 23 ? 'tired' : 'charm';
       if (!ui.mood.firstElementChild.classList.contains(mood)) ui.mood.innerHTML = icon(mood);
@@ -179,76 +189,106 @@ export class Board {
 
   card(t) {
     const d = this.day, zone = this.ui[t.zone];
+    const ram = t.zone === 'ram', active = d.active === t.id, queued = d.next === t.id;
+    const selected = this.selected === t.id;
+    const bonus = active && d.canSync;
+    const { fraction, urgency } = deadline(t, d.time);
     let node = this.cards.get(t.id);
     if (!node) {
       node = document.createElement('button');
       node.dataset.id = t.id;
       this.cards.set(t.id, node);
     }
-    const active = d.active === t.id, queued = d.next === t.id;
-    const urgent = t.due - d.time <= 100 && t.cost >= 0;
-    const bonus = active && d.canSync;
-    const signature = [t.zone, t.at, t.name, active, queued, urgent, bonus, !!t.prep, this.selected === t.id].join('/');
+
+    // A button survives selection, drag, clock ticks and queue changes.
+    const signature = [t.zone, t.at, t.name].join('/');
     if (node.dataset.state !== signature) {
       node.dataset.state = signature;
-      const ram = t.zone === 'ram';
-      node.className = ['task', bonus ? 'sync' : '', t.icon, 'size' + t.size, active ? 'active' : '',
-        queued ? 'queued' : t.prep ? 'preparing' : '', urgent ? 'urgent' : '', this.selected === t.id ? 'selected' : ''].join(' ');
+      node.className = 'task size' + t.size;
       node.style.gridArea = ram ? `${Math.floor(t.at/COLS)+1} / ${t.at%COLS+1} / span 1 / span ${t.size}` : '';
       node.style.order = t.due;
-      const effect = t.cost < 0 ? 'optional, restores ' + -t.cost : 'costs ' + t.cost;
-      node.setAttribute('aria-label', t.name + ', ' + t.size + ' RAM, ' + effect + ' energy, ' + t.work + ' work');
+      node.setAttribute('aria-label', t.name + ', ' + t.size + ' slots, ' +
+        (t.cost < 0 ? 'optional, restores ' + -t.cost : 'costs ' + t.cost) + ' energy, ' + t.work + ' work');
       node.setAttribute('aria-describedby', 'deadline-' + t.id + ' state-' + t.id);
-      node.setAttribute('aria-pressed', String(this.selected === t.id));
-      node.title = t.name + ' · ' + (t.cost < 0 ? 'Optional · +' + -t.cost + ' energy' : t.work + ' work') + ' · ' + t.total/20 + 's';
-      const info = t.cost < 0 ? icon('zap') + '+' + -t.cost : ram ? icon('zap') + t.cost : t.size + ' RAM';
-      node.innerHTML = `${icon(t.icon)}<span class="task-data">
-        <span class="name">${t.name}</span>
-        <span class="stats"><span>${info}</span><span class="deadline" id="deadline-${t.id}">${icon('time')}<b></b></span></span>
-        </span><span class="job-state" id="state-${t.id}"></span><span class="track"><i></i></span>`;
+      node.title = t.name + ' · ' + (ram ? 'Tap twice to run' : t.zone === 'stored' ? 'Restore' : 'Load into RAM');
+      node.innerHTML = `<span class="art-tile">${icon(t.icon)}</span>
+        <span class="task-data"><span class="name">${t.name}</span>
+          <span class="stats">
+            ${!ram ? '<span>' + t.size + (t.size === 1 ? ' slot' : ' slots') + '</span>' : ''}
+            <span class="amount">${icon('zap')}${signed(t.cost)}</span>
+          </span>
+        </span>
+        <span class="job-state" id="state-${t.id}"></span>
+        <span class="due-rail" aria-hidden="true"><i></i></span>
+        <span class="track" aria-hidden="true"><i></i></span>
+        <span class="sr" id="deadline-${t.id}"></span>`;
       if (node.parentNode !== zone) zone.append(node);
     }
-    put(node.querySelector('.deadline b'), seconds(t.due - d.time));
-    const state = bonus ? 'Tap!' : active ? (d.rest ? 'Hold' : 'Run') : queued ? 'Next' : t.zone === 'ram' && t.prep ? seconds(t.prep) : '';
+
+    node.classList.toggle('sync', bonus);
+    node.classList.toggle('active', active);
+    node.classList.toggle('queued', queued);
+    node.classList.toggle('selected', selected);
+    node.classList.toggle('perk', t.cost < 0);
+    node.classList.toggle('expensive', !active && t.cost > d.energy);
+    if (node.dataset.urgency !== urgency) node.dataset.urgency = urgency;
+    if (node.getAttribute('aria-pressed') !== String(selected)) node.setAttribute('aria-pressed', String(selected));
+
+    // Update the quiet deadline rail in 1% steps. Only the runner needs a fast fill.
+    const percent = Math.ceil(100 * fraction);
+    if (node.dataset.remaining !== String(percent)) {
+      node.dataset.remaining = percent;
+      node.querySelector('.due-rail i').style.transform = 'scaleX(' + percent/100 + ')';
+    }
+    put(node.querySelector('.sr'), seconds(t.due - d.time) + ' until deadline');
+    const state = bonus ? 'Tap!' : active ? (d.rest ? 'Hold' : 'Run') :
+      queued ? 'Next' : ram && t.prep ? 'Prep' : urgency === 'urgent' ? '!' : '';
     put(node.querySelector('.job-state'), state);
     if (active) node.querySelector('.track i').style.transform = 'scaleX(' + (1 - t.left/t.total) + ')';
   }
 
   controls(t) {
-    const a = this.actions, d = this.day;
+    const a = this.actions, d = this.day, ui = this.ui;
+    const action = primary(d, t);
+    disable(a.run, action.disabled);
+    a.run.classList.toggle('bonus', action.label === 'Sync!');
+    put(a.run.querySelector('span'), action.label);
+    const badge = a.run.querySelector('b');
+    const value = action.gain ?? (action.cost != null ? signed(action.cost) : '');
+    badge.hidden = !value;
+    badge.classList.toggle('gain', !!action.gain || action.cost < 0);
+    badge.classList.toggle('short', !!t && t.cost > d.energy);
+    put(badge, value);
     const active = !!t && t.id === d.active;
-    const queued = !!t && t.id === d.next;
-    const tired = !!t && t.cost > d.energy && !d.rest && !active;
-    const bonus = active && d.canSync;
-    const disable = (el, disabled) => { if (el.disabled !== disabled) el.disabled = disabled; };
-    disable(a.run, !t || (active && !bonus) || tired);
-    a.run.classList.toggle('bonus', bonus);
-    put(a.run.querySelector('span'), bonus ? 'Sync!' : active ? 'Running' : queued ? 'Unqueue' : d.active || d.rest || t?.prep ? 'Queue' : 'Execute');
-    put(a.run.querySelector('b'), t && !queued && !active ? (t.cost < 0 ? '+' + -t.cost : String(t.cost)) : '');
-    a.run.classList.toggle('no-cost', !t || active || queued);
-    disable(a.store, !t || active || d.count('stored') >= 4);
-    disable(a.split, !d.pieces(t?.id));
-    disable(a.focus, !!d.cooldown);
-    a.focus.classList.toggle('boost', !!d.focus);
-    put(a.focus.querySelector('b'), seconds(d.focus || d.cooldown || 180));
-    disable(a.rest, d.energy === 100 || !!d.rest);
-    put(a.rest.querySelector('b'), d.rest ? seconds(d.rest) : '+25');
-    let info = 'Tap a task to load it into RAM';
-    if (t) {
-      const boosted = Math.min(Math.ceil(t.left / 3), d.focus);
-      const eta = seconds(boosted + Math.max(0, Math.ceil((t.left - 3 * boosted) / 2)));
-      const value = t.cost < 0 ? 'Optional' : t.work + ' work';
-      const state = active ? 'Running' : tired ? 'Need energy' : t.prep ? 'Prep ' + seconds(t.prep) : queued ? 'Up next' : value;
-      info = t.name + ' · ' + state + ' · ' + eta;
-    } else if (!d.count('inbox')) {
-      info = d.count('stored') ? 'Tap storage to restore a task' : d.schedule.length ?
-        'Next task in ' + seconds(d.schedule[0].time - d.time) : 'All done! Enjoy the sunset.';
+    if (!ui.tools.hidden) {
+      const pair = d.pieces(t?.id);
+      disable(a.store, !t || active || d.count('stored') >= SIZE.stored);
+      disable(a.split, !pair);
+      disable(a.focus, d.cooldown);
+      disable(a.rest, d.energy === 100 || d.rest);
+      put(a.store.querySelector('small'), '2s reload');
+      put(a.split.querySelector('small'), pair ? pair.map(p => signed(p.cost)).join(' / ') : 'No fee');
+      put(a.focus.querySelector('small'), d.focus ? 'On ' + seconds(d.focus) :
+        d.cooldown ? 'Wait ' + seconds(d.cooldown) : '18s / 45s CD');
+      put(a.rest.querySelector('small'), d.rest ? 'Wait ' + seconds(d.rest) : '+25 / 5s');
+      a.focus.classList.toggle('boost', !!d.focus);
     }
-    if (!this.started && t) info = t.name + " · Execute to start";
-    if (active && !t.synced && !d.canSync && d.done < 2) info = 'Tap the running card when it glows!';
-    if (d.canSync) info = 'Tap the gold task! +50 pts';
+    let subject = 'Choose a task', info = 'Tap to select. Tap again to run.';
+    if (t) {
+      const due = 'Due in ' + seconds(t.due - d.time);
+      const state = active ? 'Running' : t.id === d.next ? 'Queued' : t.prep ? 'Preparing' :
+        t.cost > d.energy ? 'Low energy' : t.cost < 0 ? 'Optional' : t.work ? '+' + t.work + ' work' : '';
+      subject = t.name;
+      info = [due, state, !active && !t.prep ? seconds(runTicks(t, d.focus)) + ' run' : ''].filter(Boolean).join(' · ');
+    } else if (!d.count('ram')) {
+      subject = d.count('inbox') ? 'Load a task' : d.count('stored') ? 'Restore a task' : 'All caught up';
+      info = d.count('inbox') ? 'Tap Incoming to fill RAM.' : d.count('stored') ? 'Tap a stored card.' :
+        d.schedule.length ? 'Next task in ' + seconds(d.schedule[0].time - d.time) : 'Enjoy the sunset!';
+    }
+    if (d.canSync && active) info = 'Tap the gold card for +50 pts';
     if (d.rest) info = 'Resting · +' + Math.min(25,100-d.energy) + ' energy in ' + seconds(d.rest);
-    put(this.ui.description, info);
+    put(ui.subject, subject);
+    put(ui.description, info);
   }
 
   choose(id, at) {
@@ -256,9 +296,12 @@ export class Board {
     if (!t) return;
     if (id === this.day.active && this.day.sync()) { this.render(); return; }
     if (t.zone !== 'ram' || at !== undefined) {
-      if (!this.day.place(id, at)) return this.reject('No room. Clear a row or offload.');
+      if (!this.day.place(id, at)) return this.reject(this.available.store ? 'No space. Offload a task.' : 'Make space in one row.');
       this.start();
       this.play('place');
+    } else if (this.selected === id && id !== this.day.active) {
+      if (t.cost > this.day.energy && !this.day.rest) return this.reject('Low energy. Choose Rest.');
+      return this.action('run');
     } else this.play('tap');
     this.selected = id;
     this.render();
@@ -267,6 +310,7 @@ export class Board {
   reject(text) { this.play('no'); this.notify(text); }
 
   action(key) {
+    if (key !== 'run' && !this.available[key]) return;
     if (this.actions[key].disabled) return;
     const d = this.day;
     if (key === 'split') return this.openModal('split');
@@ -282,6 +326,7 @@ export class Board {
   }
 
   confirmSplit() {
+    if (!this.available.split) return;
     this.day.split(this.selected);
     this.start();
     this.play('split');
@@ -321,7 +366,7 @@ export class Board {
       const id = +card.dataset.id;
       if (this.day.active === id) return;
       card.setPointerCapture(e.pointerId);
-      this.drag = { id, card, pointer:e.pointerId, startX:e.clientX, startY:e.clientY };
+      this.drag = { id, card, pointer:e.pointerId, touch:e.pointerType === 'touch', startedAt:e.timeStamp, startX:e.clientX, startY:e.clientY };
     });
     listen('pointermove', e => {
       const g = this.drag;
@@ -334,7 +379,11 @@ export class Board {
         g.ghost.textContent = this.day.get(g.id).name;
         this.root.append(g.ghost);
         g.rect = this.ui.ram.getBoundingClientRect();
-        g.storage = this.ui.stored.parentElement.getBoundingClientRect();
+        if (this.day.time >= INTRO && this.day.get(g.id).zone === 'ram') {
+          const drop = this.available.store ? this.ui.storage : this.root.querySelector('.rack');
+          g.storage = drop.getBoundingClientRect();
+          if (!this.available.store) this.root.classList.add('drag-store');
+        }
         g.card.classList.add('dragging');
       }
       g.frame ||= requestAnimationFrame(() => {
@@ -348,7 +397,11 @@ export class Board {
       if (!g || g.pointer !== e.pointerId) return;
       if (g.ghost) {
         this.suppress = true;
-        const at = this.target(e.clientX,e.clientY);
+        const dx = g.startX - e.clientX, dy = Math.abs(g.startY - e.clientY);
+        // A quick horizontal flick is distinct from a deliberate grid drag.
+        const swipe = g.touch && this.day.time >= INTRO && this.day.get(g.id).zone === 'ram' &&
+          e.timeStamp - g.startedAt < 280 && dx > 55 && dx > 3 * dy;
+        const at = swipe ? 'store' : this.target(e.clientX,e.clientY);
         if (at === 'store') {
           if (this.day.offload(g.id)) {
             this.start();
@@ -367,9 +420,9 @@ export class Board {
   target(x,y) {
     const {rect:r,storage,id} = this.drag;
     const t = this.day.get(id);
-    const storing = t.zone === 'ram' && x >= storage.left && x <= storage.right &&
+    const storing = storage && t.zone === 'ram' && x >= storage.left && x <= storage.right &&
       y >= storage.top && y <= storage.bottom;
-    this.ui.stored.classList.toggle('drop', storing);
+    this.ui.stored.classList.toggle('drop', !!storing);
     const col = Math.floor((x-r.left) / r.width * COLS);
     const row = Math.floor((y-r.top) / r.height * (SLOTS/COLS));
     const inside = col >= 0 && col < COLS && row >= 0 && row < SLOTS/COLS;
@@ -388,6 +441,7 @@ export class Board {
     this.drag = null;
     cancelAnimationFrame(frame);
     ghost?.remove();
+    this.root.classList.remove('drag-store');
     this.ui.stored.classList.remove('drop');
     card.classList.remove('dragging');
     for (const cell of this.cells) if (cell.className) cell.className = '';
