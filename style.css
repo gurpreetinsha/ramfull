@@ -283,3 +283,76 @@ dialog.help{width:min(95vw,31em)}
   .meter{margin-bottom:2%}
   #mood .sprite{width:84%}
 }
+
+/* Reflow, don't shrink the desktop into a phone-sized letterbox. */
+@media(max-aspect-ratio:6/5){
+  .game{--line:clamp(2px,.6vw,4px);--shade:clamp(3px,.8vw,5px);--unit:min(1vw,.59dvh)}
+  .game .canvas{padding:1.5% 2.2% 2.5% 1.6%;height:100%;max-height:235vw;width:100%;font-size:calc(4.5 * var(--unit))}
+  .hud{height:5.8%;padding:0 2%;gap:.3em;font-size:.9em}
+  .hud span{gap:.22em}
+  .hud .brand,.hud em,.hud .clock{display:none}
+  .hud button{font-size:1em;height:83%;padding:.06em .44em}
+  .desk{height:72%;width:100%;grid-template-columns:33% 65.5%;grid-template-rows:22% 51% 24%;gap:1.5%}
+  .desk header{font-size:1em;height:calc(var(--unit)*7.7);padding:0 .52em}
+  .incoming,.memory{grid-column:1/-1;grid-row:auto}
+  #inbox,#stored,#ram{margin:calc(1.55 * var(--unit))}
+  #inbox{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr;gap:1%}
+  #inbox:empty:before,#hint{display:none}
+  .incoming:has(#inbox:empty) #hint{display:block;position:absolute;align-self:center;top:50%}
+  .incoming{position:relative}
+  .incoming header:after{content:'Tap to load';font-size:.72em;position:absolute;left:44%;color:#272668}
+  #inbox .task{font-size:.86em;gap:.26em;padding:.26em;justify-content:center;flex-direction:column}
+  #inbox .task>.sprite{width:2.05em}
+  #inbox .task-data{width:100%;flex:0 0 auto;align-items:center}
+  #inbox .stats{font-size:.83em;justify-content:space-evenly}
+  #inbox:is([data-count="4"],[data-count="5"],[data-count="6"],[data-count="7"]){
+    grid-template-columns:repeat(4,minmax(0,1fr));gap:3% 1%;grid-auto-rows:1fr}
+  #inbox:is([data-count="4"],[data-count="5"],[data-count="6"],[data-count="7"]) .task{font-size:.75em;gap:.08em;padding:.08em .12em}
+  #inbox:is([data-count="5"],[data-count="6"],[data-count="7"]) .sprite{display:none}
+  #inbox:is([data-count="5"],[data-count="6"],[data-count="7"]) .task-data{gap:.07em}
+  .memory #ram{padding:1.2%;gap:2% 1.4%;font-size:1.14em}
+  #ram .task{padding:.16em .35em .35em;gap:.38em}
+  #ram .task:not(.size1,.size2,.size3)>.sprite{width:2.95em}
+  #ram .task.size1>.sprite{width:1.73em}
+  #ram .task.size2{font-size:.8em}
+  #ram .task.size2>.sprite{width:1.92em}
+  #ram .task.size3>.sprite{width:2em}
+  #ram .stats{font-size:.83em}
+  #ram .track{height:5%}
+  .battery{flex-direction:column;padding:0;gap:0;font-size:1.05em}
+  #mood{width:66%}
+  .meter{height:12%;border-radius:.22em}
+  #stored{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:5% 2.5%}
+  #stored:empty:after{grid-column:1/-1;grid-row:1/-1}
+  .disk #stored{background:repeating-linear-gradient(to bottom,#f1deca 0% 47.5%,transparent 47.5% 52.5%)}
+  #stored .task{padding:0 .1em;font-size:.81em;justify-content:center}
+  #stored .task .sprite{display:none}
+  #stored .task-data{flex-direction:column;gap:.13em}
+  .rack{height:19.5%;padding:1.4% 1.8% 2.2%}
+  .rack .detail{font-size:.78em;gap:.24em;padding:0}
+  .rack footer{display:grid;width:100%;height:79%;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:7% 2.1%}
+  .rack .key{grid-column:span 2;font-size:1em;padding:0 .12em .16em;gap:.23em}
+  .rack .key:first-child,.rack .key:nth-child(2){grid-column:span 3;font-size:1.15em}
+  .rack .key>.sprite{width:1.55em}
+  .game~#toast{top:5.6%}
+}
+@media(min-aspect-ratio:3/4) and (max-aspect-ratio:6/5){
+  .game .canvas{font-size:2.96dvh;padding:1.1dvh 2dvh 2dvh}
+  .desk{grid-template-columns:1fr 1.65fr 1fr;grid-template-rows:22% 52% 23%}
+  .memory{grid-column:1/-1}
+  .disk{grid-column:2/-1}
+  .hud .brand,.hud .clock{display:flex}
+  #inbox .task{flex-direction:row}
+  .incoming header:after{left:38%}
+  #inbox .task-data{flex:1;align-items:center}
+  .memory #ram{font-size:1.13em;padding:.7%;gap:2% .85%}
+  #ram .task:not(.size1,.size2,.size3)>.sprite{width:2.44em}
+  #ram .task.size1{flex-direction:row}
+  .battery{flex-direction:row}
+  #mood{width:40%}
+  .rack{height:17%}
+  .rack footer{display:flex;height:62%;gap:1.55%}
+  .rack .key,.rack .key:first-child,.rack .key:nth-child(2){font-size:.85em;flex-direction:column;gap:.23em}
+  .rack .key>.sprite,.rack .key>.ico{display:none}
+  .rack .key b{font-size:.86em}
+}
