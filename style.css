@@ -450,3 +450,9 @@ dialog.help{width:min(95vw,31em)}
   #ram .task.size2:is(.queued,.active) .name{font-size:.88em}
   #ram .task.size3:is(.queued,.active) .name{font-size:.87em}
 }
+#stored.drop{outline:.18em solid #2771d7;background:#a4deff}
+@media (max-height:490px) and (min-aspect-ratio:6/5){
+  .game .hud button{padding-inline:.7em}
+  .game .hud{height:8.8%}
+  .game .desk{height:68%}
+}

@@ -196,14 +196,16 @@ export class Board {
         queued ? 'queued' : t.prep ? 'preparing' : '', urgent ? 'urgent' : '', this.selected === t.id ? 'selected' : ''].join(' ');
       node.style.gridArea = ram ? `${Math.floor(t.at/COLS)+1} / ${t.at%COLS+1} / span 1 / span ${t.size}` : '';
       node.style.order = t.due;
-      node.setAttribute('aria-label', t.name + ', ' + t.size + ' RAM, ' + t.cost + ' energy, ' + t.work + ' work');
+      const effect = t.cost < 0 ? 'optional, restores ' + -t.cost : 'costs ' + t.cost;
+      node.setAttribute('aria-label', t.name + ', ' + t.size + ' RAM, ' + effect + ' energy, ' + t.work + ' work');
+      node.setAttribute('aria-describedby', 'deadline-' + t.id + ' state-' + t.id);
       node.setAttribute('aria-pressed', String(this.selected === t.id));
       node.title = t.name + ' · ' + (t.cost < 0 ? 'Optional · +' + -t.cost + ' energy' : t.work + ' work') + ' · ' + t.total/20 + 's';
-      const info = ram ? icon('zap') + (t.cost < 0 ? '+' + -t.cost : t.cost) : t.size + ' RAM';
+      const info = t.cost < 0 ? icon('zap') + '+' + -t.cost : ram ? icon('zap') + t.cost : t.size + ' RAM';
       node.innerHTML = `${icon(t.icon)}<span class="task-data">
         <span class="name">${t.name}</span>
-        <span class="stats"><span>${info}</span><span class="deadline">${icon('time')}<b></b></span></span>
-        </span><span class="job-state"></span><span class="track"><i></i></span>`;
+        <span class="stats"><span>${info}</span><span class="deadline" id="deadline-${t.id}">${icon('time')}<b></b></span></span>
+        </span><span class="job-state" id="state-${t.id}"></span><span class="track"><i></i></span>`;
       if (node.parentNode !== zone) zone.append(node);
     }
     put(node.querySelector('.deadline b'), seconds(t.due - d.time));
@@ -233,7 +235,8 @@ export class Board {
     put(a.rest.querySelector('b'), d.rest ? seconds(d.rest) : '+25');
     let info = 'Tap a task to load it into RAM';
     if (t) {
-      const eta = seconds(Math.ceil(t.left / (d.focus ? 3 : 2)));
+      const boosted = Math.min(Math.ceil(t.left / 3), d.focus);
+      const eta = seconds(boosted + Math.max(0, Math.ceil((t.left - 3 * boosted) / 2)));
       const value = t.cost < 0 ? 'Optional' : t.work + ' work';
       const state = active ? 'Running' : tired ? 'Need energy' : t.prep ? 'Prep ' + seconds(t.prep) : queued ? 'Up next' : value;
       info = t.name + ' · ' + state + ' · ' + eta;
@@ -242,7 +245,7 @@ export class Board {
         'Next task in ' + seconds(d.schedule[0].time - d.time) : 'All done! Enjoy the sunset.';
     }
     if (!this.started && t) info = t.name + " · Execute to start";
-    if (active && !t.synced && !d.canSync) info = 'Tap the running card when it glows!';
+    if (active && !t.synced && !d.canSync && d.done < 2) info = 'Tap the running card when it glows!';
     if (d.canSync) info = 'Tap the gold task! +50 pts';
     if (d.rest) info = 'Resting · +' + Math.min(25,100-d.energy) + ' energy in ' + seconds(d.rest);
     put(this.ui.description, info);
@@ -331,6 +334,7 @@ export class Board {
         g.ghost.textContent = this.day.get(g.id).name;
         this.root.append(g.ghost);
         g.rect = this.ui.ram.getBoundingClientRect();
+        g.storage = this.ui.stored.parentElement.getBoundingClientRect();
         g.card.classList.add('dragging');
       }
       g.frame ||= requestAnimationFrame(() => {
@@ -345,17 +349,27 @@ export class Board {
       if (g.ghost) {
         this.suppress = true;
         const at = this.target(e.clientX,e.clientY);
-        if (at !== undefined) this.choose(g.id,at);
+        if (at === 'store') {
+          if (this.day.offload(g.id)) {
+            this.start();
+            this.play('place');
+            this.render();
+          } else this.reject('Storage full');
+        } else if (at !== undefined) this.choose(g.id,at);
       }
       this.cancelDrag();
     });
+    window.addEventListener('resize', () => this.cancelDrag(), {signal:this.life.signal});
     listen('pointercancel', () => this.cancelDrag());
     listen('lostpointercapture', () => this.cancelDrag());
   }
 
   target(x,y) {
-    const {rect:r,id} = this.drag;
+    const {rect:r,storage,id} = this.drag;
     const t = this.day.get(id);
+    const storing = t.zone === 'ram' && x >= storage.left && x <= storage.right &&
+      y >= storage.top && y <= storage.bottom;
+    this.ui.stored.classList.toggle('drop', storing);
     const col = Math.floor((x-r.left) / r.width * COLS);
     const row = Math.floor((y-r.top) / r.height * (SLOTS/COLS));
     const inside = col >= 0 && col < COLS && row >= 0 && row < SLOTS/COLS;
@@ -365,7 +379,7 @@ export class Board {
       const mark = i >= at && i < at + t.size ? valid ? 'valid' : 'invalid' : '';
       if (cell.className !== mark) cell.className = mark;
     });
-    return at;
+    return storing ? 'store' : at;
   }
 
   cancelDrag() {
@@ -374,6 +388,7 @@ export class Board {
     this.drag = null;
     cancelAnimationFrame(frame);
     ghost?.remove();
+    this.ui.stored.classList.remove('drop');
     card.classList.remove('dragging');
     for (const cell of this.cells) if (cell.className) cell.className = '';
   }

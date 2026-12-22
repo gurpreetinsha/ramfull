@@ -1,0 +1,47 @@
+# RAM FULL
+
+**One brain. 24 slots. 180 seconds.**
+
+You're a student running BrainOS. Fit assignments, laundry and messages into memory, get ten units of work done, and keep your day together from 8 AM to 8 PM. A third missed deadline or an overflowing inbox crashes the run.
+
+## Play
+
+With Node.js 20 or later, run `npm start` and open [localhost:8080](http://localhost:8080). No dependency install, account, API keys or build step needed.
+
+For a portable copy, run `npm run bundle`. Open **dist/RAM-FULL.html** in a modern browser, even offline. The source version uses ES modules and needs an HTTP server. To host it, serve the repository root as a static site. The required files are `index.html`, `style.css`, `src/` and `assets/`. All URLs are relative, including under a GitHub Pages project path.
+
+## Your first minute
+
+1. Pick a card in Working RAM. **Execute** starts the clock. You can inspect the board first. Moving, splitting or queuing a task also starts time.
+2. Tap an incoming card to auto-fit it or drag it onto contiguous cells in a single row. Loaded tasks prepare in parallel. Queue your next task while the current one runs.
+3. Tap the running card when it turns gold to **Sync** for 50 points and up to four energy. Finish jobs within 12 seconds of each other to build a combo.
+4. Use **Focus** to work 50% faster for 18 seconds. It recharges 45 seconds after activation. **Rest** pauses execution for five seconds and restores up to 25 energy. Neither stops deadlines.
+5. **Offload** or drag a RAM card to Storage to park up to four jobs. Tap a stored job to reload it with two extra seconds of prep. **Fragment** divides an eligible job into two pieces with one shared deadline. Keep completed work even if the second half expires.
+6. Big jobs count toward the work goal. Chores earn points and still count as misses. Chai and Reels are optional energy boosts. Their expirations are free.
+
+Pause to check the rules or turn on study beats. Switching tabs pauses play automatically. Sound, motion and records are local to this browser when storage is available.
+
+| Key | Action |
+| --- | --- |
+| Tab, Enter | Navigate and activate buttons |
+| 1–7 | Load an inbox card in deadline order |
+| Space | Execute, queue or unqueue the selected job |
+| S | Sync during the gold window |
+| O, X | Offload, fragment |
+| F, R | Focus, rest |
+| P, Escape | Pause |
+
+## Challenge a friend
+
+**Daily** uses the UTC date as a seed. **Retry** replays the same sequence. **New day** shuffles it. Share copies the result with a challenge URL on a hosted site or a numeric code for local play. Enter a code from the Daily window. Scores stay on the device.
+
+Work is worth 100 points per unit. Each finished job adds 50, a point per remaining second rounded up, and 10 per additional combo step up to 100. Split jobs pay completion and Sync bonuses once. Clearing a day earns 500 plus 100 per unused miss and the remaining energy.
+
+## Development
+
+- `src/game.js` owns the seeded schedule, RAM placement, timers, queue and scoring. Each tick is 100 ms. Jobs finishing exactly on deadline count.
+- `src/board.js` reconciles live task buttons, handles input and tracks elapsed foreground time. Drag previews use animation frames only during pointer movement. CSS interpolates progress between model ticks.
+- `src/app.js` handles screens, dialogs, accessibility preferences, challenge links and local records.
+- `src/art.js` maps the supplied BrainOS concept sheets to sprite viewports. The room and portrait illustrations, BrainOS font, chip and synthesized sounds are bundled locally.
+- `npm test` covers simulation rules and a 500-seed balance sweep. The policy loads by deadline, uses Focus, queues jobs and rests when necessary.
+- To reproduce the Chromium checks locally, run `npm install --no-save playwright@1.56.1`, `npx playwright install chromium --only-shell`, `npm run bundle`, then `node test/browser.js`. CI captures layouts as short-lived artifacts, checks the final score against the model and plays the standalone build without a network dependency.

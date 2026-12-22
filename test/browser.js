@@ -108,6 +108,10 @@ try {
   await offline.tap('[data-do=enterCode]');
   await offline.dragAndDrop('#inbox [data-id="5"]', '[data-cell="22"]');
   assert.ok((await offline.locator('#ram [data-id="5"]').getAttribute('style')).includes('4 / 5'));
+  await offline.dragAndDrop('#ram [data-id="5"]', '#stored');
+  assert.equal(await offline.locator('#stored .task').count(),1);
+  await offline.tap('#stored .task');
+  assert.equal(await offline.locator('#stored .task').count(),0);
   await offline.tap('[data-id="4"]');
   await offline.tap('[data-act="run"]');
   // Diagnostic only. VM load and display refresh vary between runners.
