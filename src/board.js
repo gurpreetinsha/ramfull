@@ -1,13 +1,13 @@
-import { icon } from './art.js';
+import { icon, sceneArt } from './art.js';
 import { DAY, GOAL, COLS, SLOTS, MAX_MISSES, SIZE, canPlace } from './game.js';
-import { deadline, primary, runTicks, INTRO, toolsFor, usedSlots } from './board-state.js';
+import { coachFor, deadline, primary, runTicks, INTRO, toolsFor, usedSlots } from './board-state.js';
 
 const seconds = ticks => Math.ceil(ticks / 10) + 's';
 const two = n => String(n).padStart(2, '0');
 const put = (el, value) => { if (el.textContent !== value) el.textContent = value; };
 const disable = (el, value) => { if (el.disabled !== !!value) el.disabled = !!value; };
 const signed = cost => cost < 0 ? '+' + -cost : '-' + cost;
-const bar = (key, name, id) => `<header>${icon(key)}${name}<b id="${id}"></b></header>`;
+const bar = (key, name, id) => `<header>${icon(key)}<span>${name}</span><b id="${id}"></b></header>`;
 
 function layout(mode) {
   const utilities = [
@@ -18,15 +18,20 @@ function layout(mode) {
   ];
   const tiles = Array.from({length:SLOTS}, (_,i) =>
     `<div data-cell="${i}" style="grid-area:${Math.floor(i/COLS)+1}/${i%COLS+1}"></div>`).join('');
-  return `<div class="dusk"></div><div class="canvas">
+  return `${sceneArt('room')}<div class="dusk"></div><div class="canvas">
     <header class="hud">
-      <span class="brand">${icon('chip')} ${mode === 'daily' ? 'Daily' : mode === 'shared' ? 'Duel' : 'BrainOS'}</span>
-      <span class="work">${icon('check')} Work <b id="work"></b></span>
-      <span class="missed">Missed <b id="missed"></b></span>
+      <span class="brand">${icon('chip')}<span>${mode === 'daily' ? 'Daily' : mode === 'shared' ? 'Duel' : 'BrainOS'}</span></span>
+      <span class="hud-stat work">${icon('check')}<span>Work</span> <b id="work"></b></span>
+      <span class="hud-stat missed"><span>Missed</span> <b id="missed"></b></span>
       <span class="battery" aria-label="Energy">${icon('zap')}<span class="meter"><i id="fill"></i></span><b id="energy"></b></span>
-      <span class="time">${icon('sand')}<b id="time"></b></span>
-      <button class="key blue" data-do="pause" title="Pause (Esc)" aria-label="Pause">${icon('pause')}</button>
+      <span class="hud-time">${icon('sand')}<b id="time"></b><em id="ready">Ready</em></span>
+      <button type="button" class="key ghost-btn" data-do="pause" title="Pause (Esc)" aria-label="Pause">${icon('pause')}</button>
     </header>
+    <aside class="coach" id="coach" aria-live="polite" hidden>
+      <span class="coach-badge" id="coach-step"></span>
+      <span class="coach-text" id="coach-text"></span>
+      <button type="button" class="coach-skip" data-act="skipCoach" id="coach-skip">Skip</button>
+    </aside>
     <div class="desk">
       <section class="window incoming" aria-label="Incoming">
         ${bar('arrow','Incoming','count')}
@@ -49,13 +54,14 @@ function layout(mode) {
         <span id="points"></span>
       </div>
       <div id="tools" hidden>${utilities.map(([key,sprite,label,title]) =>
-        `<button data-act="${key}" class="key" title="${title}">${icon(sprite)}<span>${label}</span>
+        `<button type="button" data-act="${key}" class="key util" title="${title}">${icon(sprite)}<span>${label}</span>
           <small>${key === 'split' || key === 'rest' ? icon('zap') : ''}<span></span></small></button>`
       ).join('')}</div>
-      <button data-act="run" class="key yellow" aria-keyshortcuts="Space">${icon('play')}<span>Execute</span><b hidden>${icon('zap')}<span></span></b></button>
+      <button type="button" data-act="run" class="key primary-cta" aria-keyshortcuts="Space">${icon('play')}<span>Execute</span><b hidden>${icon('zap')}<span></span></b></button>
     </section>
   </div>`;
 }
+
 export class Board {
   constructor(root, day, services) {
     this.root = root;
@@ -67,6 +73,15 @@ export class Board {
     this.openModal = services.openModal;
     this.end = services.end;
     this.notify = services.notify;
+    this.finishTutorial = services.finishTutorial;
+    this.guide = {
+      enabled: !!services.tutorial,
+      dismissed: false,
+      loaded: false,
+      ran: false,
+      synced: false,
+      finished: false,
+    };
     this.life = new AbortController();
     root.innerHTML = layout(services.mode);
     this.ui = Object.fromEntries([...root.querySelectorAll('[id]')].map(el => [el.id, el]));
@@ -83,8 +98,6 @@ export class Board {
     this.resume();
   }
 
-  // Wake only at simulation boundaries, never repaint the whole scene at 60 Hz.
-  // CSS interpolates progress and the drag preview follows animation frames.
   resume() {
     if (!this.started || this.timer) return;
     this.last = performance.now();
@@ -92,7 +105,7 @@ export class Board {
       const now = performance.now();
       const ticks = Math.floor((now - this.last) / 100);
       if (!ticks) return;
-      if (ticks > 20) { this.openModal('pause'); return; }
+      if (ticks > 20) { this.openModal?.('pause'); return; }
       this.last += 100 * ticks;
       for (let i = 0; i < ticks; i++) this.day.step();
       if (this.day.outcome) { this.end(this.day); return; }
@@ -111,23 +124,40 @@ export class Board {
     this.life.abort();
   }
 
+  enableGuide() {
+    Object.assign(this.guide, { enabled: true, dismissed: false, loaded: false, ran: false, synced: false, finished: false });
+    this.render();
+  }
+
+  dismissGuide() {
+    if (!this.guide.enabled || this.guide.dismissed) return;
+    this.guide.dismissed = true;
+    this.finishTutorial?.();
+    this.render();
+  }
+
   effects() {
     const d = this.day;
     for (const {type, task} of d.events) {
-      if (type === 'sync') this.notify('Perfect! +50 pts · +4 energy');
+      if (type === 'sync') {
+        this.guide.synced = true;
+        this.notify('Perfect! +50 pts · +4 energy');
+      }
+      if (type === 'run') this.guide.ran = true;
       if (type === 'finish') {
+        this.guide.finished = true;
         const card = this.cards.get(task.id);
         if (card && !document.body.classList.contains('still')) {
           const pop = document.createElement('strong');
           pop.className = 'reward';
           pop.style.gridArea = card.style.gridArea;
-          pop.textContent = task.cost < 0 ? '+' + -task.cost : task.work ? '+' + task.work + ' work' : 'Done!';
+          pop.textContent = task.cost < 0 ? '+' + -task.cost + ' energy' : task.work ? '+' + task.work + ' work' : 'Done';
           pop.onanimationend = () => pop.remove();
           this.ui.ram.append(pop);
         }
       }
-      if (type === 'miss') this.notify(task.name + ' missed!');
-      if (type === 'tired') this.notify('Low energy. Take a rest.');
+      if (type === 'miss') this.notify(task.name + ' missed');
+      if (type === 'tired') this.notify('Low energy — take a Rest');
       this.play(type === 'rested' ? 'rest' : type);
     }
     d.events.length = 0;
@@ -150,6 +180,8 @@ export class Board {
     this.root.classList.toggle('with-tools', !!shown.length);
     this.root.classList.toggle('many-tools', shown.length >= 3);
     this.root.classList.toggle('has-selection', !!this.selected);
+    if (ui.ready.hidden !== !!this.started) ui.ready.hidden = !!this.started;
+
     const left = Math.ceil((DAY - d.time) / 10);
     put(ui.time, two(Math.floor(left/60)) + ':' + two(left%60));
     put(ui.work, d.work + '/' + GOAL);
@@ -160,11 +192,12 @@ export class Board {
     put(ui.count, count + '/' + SIZE.inbox);
     ui.count.classList.toggle('warning', count >= SIZE.inbox - 1);
     if (ui.inbox.dataset.count !== String(count)) ui.inbox.dataset.count = count;
-    put(ui.hint, count ? 'Tap to load' : 'Inbox clear');
+    put(ui.hint, count ? 'Tap or drag into RAM' : 'All caught up');
     put(ui.usage, usedSlots(d) + '/' + SLOTS);
     put(ui.used, d.count('stored') + '/' + SIZE.stored);
     put(ui.points, (d.streak > 1 ? d.streak + '× · ' : '') + d.score + ' pts');
     ui.points.hidden = !d.score;
+
     const light = d.time >= 1500 ? 'night' : d.time >= 1100 ? 'sunset' : 'day';
     if (this.sky.className !== 'dusk ' + light) this.sky.className = 'dusk ' + light;
     if (ui.energy.dataset.value !== String(d.energy)) {
@@ -173,10 +206,32 @@ export class Board {
       ui.energy.setAttribute('aria-label', d.energy + ' of 100 energy');
       ui.fill.style.transform = 'scaleX(' + d.energy/100 + ')';
       ui.energy.classList.toggle('warning', d.energy < 23);
-      ui.fill.classList.toggle('low',d.energy < 23);
+      ui.fill.classList.toggle('low', d.energy < 23);
       const mood = d.energy < 23 ? 'tired' : 'charm';
-      if (!ui.mood.firstElementChild.classList.contains(mood)) ui.mood.innerHTML = icon(mood);
+      if (!ui.mood.firstElementChild?.classList.contains(mood)) ui.mood.innerHTML = icon(mood);
     }
+
+    // Quiet single-step tutorial coach.
+    const step = coachFor(d, {
+      ...this.guide,
+      started: !!this.started,
+      selected: !!this.selected && this.selected !== d.active,
+    });
+    if (step) {
+      ui.coach.hidden = false;
+      put(ui.coachStep, step.step + '/' + step.total);
+      put(ui.coachText, step.text);
+      put(ui.coachSkip, step.action);
+      this.root.dataset.coach = step.target;
+    } else {
+      ui.coach.hidden = true;
+      delete this.root.dataset.coach;
+      if (this.guide.enabled && !this.guide.dismissed) {
+        this.guide.dismissed = true;
+        this.finishTutorial?.();
+      }
+    }
+
     for (const [id, card] of this.cards) {
       if (!d.get(id)) {
         if (this.drag?.id === id) this.cancelDrag();
@@ -197,26 +252,28 @@ export class Board {
     let node = this.cards.get(t.id);
     if (!node) {
       node = document.createElement('button');
+      node.type = 'button';
       node.dataset.id = t.id;
       this.cards.set(t.id, node);
     }
 
-    // A button survives selection, drag, clock ticks and queue changes.
-    const signature = [t.zone, t.at, t.name].join('/');
+    const signature = [t.zone, t.at, t.name, t.work].join('/');
     if (node.dataset.state !== signature) {
       node.dataset.state = signature;
       delete node.dataset.remaining;
-      node.className = 'task size' + t.size;
+      node.className = 'task size' + t.size + (t.work ? ' has-work' : '');
       node.style.gridArea = ram ? `${Math.floor(t.at/COLS)+1} / ${t.at%COLS+1} / span 1 / span ${t.size}` : '';
       node.style.order = t.due;
       node.setAttribute('aria-label', t.name + ', ' + t.size + ' slots, ' +
         (t.cost < 0 ? 'optional, restores ' + -t.cost : 'costs ' + t.cost) + ' energy, ' + t.work + ' work');
       node.setAttribute('aria-describedby', 'deadline-' + t.id + ' state-' + t.id);
-      node.title = t.name + ' · ' + (ram ? 'Tap twice to run' : t.zone === 'stored' ? 'Restore' : 'Load into RAM');
+      node.title = t.name + ' · ' + (ram ? 'Tap twice to run' : t.zone === 'stored' ? 'Restore to RAM' : 'Load into RAM');
+      const workTag = t.work ? `<span class="work-tag">+${t.work}w</span>` : '';
       node.innerHTML = `<span class="art-tile">${icon(t.icon)}</span>
         <span class="task-data"><span class="name">${t.name}</span>
           <span class="stats">
             ${!ram ? '<span>' + t.size + (t.size === 1 ? ' slot' : ' slots') + '</span>' : ''}
+            ${workTag}
             <span class="amount">${icon('zap')}${signed(t.cost)}</span>
           </span>
         </span>
@@ -236,7 +293,6 @@ export class Board {
     if (node.dataset.urgency !== urgency) node.dataset.urgency = urgency;
     if (node.getAttribute('aria-pressed') !== String(selected)) node.setAttribute('aria-pressed', String(selected));
 
-    // Update the quiet deadline rail in 1% steps. Only the runner needs a fast fill.
     const percent = Math.ceil(100 * fraction);
     if (node.dataset.remaining !== String(percent)) {
       node.dataset.remaining = percent;
@@ -276,21 +332,25 @@ export class Board {
       put(a.rest.querySelector('small span'), d.rest ? 'Wait ' + seconds(d.rest) : '+25 / 5s');
       a.focus.classList.toggle('boost', !!d.focus);
     }
-    let subject = 'Choose a task', info = 'Tap to select. Tap again to run.';
+
+    let subject = 'Choose a task';
+    let info = this.started
+      ? 'Tap a RAM card to inspect, or Incoming to load.'
+      : 'Clock is paused — take your time to look around.';
     if (t) {
       const due = 'Due in ' + seconds(t.due - d.time);
       const state = active ? 'Running' : t.id === d.next ? 'Queued' : t.prep ? 'Preparing' :
-        t.cost > d.energy ? 'Low energy' : t.cost < 0 ? 'Optional' : t.work ? '+' + t.work + ' work' : '';
+        t.cost > d.energy ? 'Low energy' : t.cost < 0 ? 'Optional perk' : t.work ? '+' + t.work + ' work' : 'Chore';
       subject = t.name;
       const ready = !active && !t.prep && t.cost <= d.energy;
       info = [due, state, ready ? seconds(runTicks(t, d.focus)) + ' run' : ''].filter(Boolean).join(' · ');
     } else if (!d.count('ram')) {
       subject = d.count('inbox') ? 'Load a task' : d.count('stored') ? 'Restore a task' : 'All caught up';
-      info = d.count('inbox') ? 'Tap Incoming to fill RAM.' : d.count('stored') ? 'Tap a stored card.' :
-        d.schedule.length ? 'Next task in ' + seconds(d.schedule[0].time - d.time) : 'Enjoy the sunset!';
+      info = d.count('inbox') ? 'Tap an Incoming card to place it in RAM.' : d.count('stored') ? 'Tap a stored card.' :
+        d.schedule.length ? 'Next task in ' + seconds(d.schedule[0].time - d.time) : 'Smooth sailing until 8 PM';
     }
-    if (d.canSync && active) info = 'Tap the gold card for +50 pts';
-    if (d.rest) info = 'Resting · +' + Math.min(25,100-d.energy) + ' energy in ' + seconds(d.rest);
+    if (d.canSync && active) info = 'Gold window — tap the card for +50 pts & +4 energy';
+    if (d.rest) info = 'Resting · +' + Math.min(25, 100 - d.energy) + ' energy in ' + seconds(d.rest);
     put(ui.subject, subject);
     put(ui.description, info);
   }
@@ -300,11 +360,13 @@ export class Board {
     if (!t) return;
     if (id === this.day.active && this.day.sync()) { this.render(); return; }
     if (t.zone !== 'ram' || at !== undefined) {
-      if (!this.day.place(id, at)) return this.reject(this.available.store ? 'No space. Offload a task.' : 'Make space in one row.');
+      const wasOutside = t.zone !== 'ram';
+      if (!this.day.place(id, at)) return this.reject(this.available.store ? 'No space — offload a task first' : 'Needs open cells in one row');
+      if (wasOutside) this.guide.loaded = true;
       this.start();
       this.play('place');
     } else if (this.selected === id && id !== this.day.active) {
-      if (t.cost > this.day.energy && !this.day.rest) return this.reject('Low energy. Choose Rest.');
+      if (t.cost > this.day.energy && !this.day.rest) return this.reject('Low energy — choose Rest');
       return this.action('run');
     } else this.play('tap');
     this.selected = id;
@@ -314,6 +376,7 @@ export class Board {
   reject(text) { this.play('no'); this.notify(text); }
 
   action(key) {
+    if (key === 'skipCoach') return this.dismissGuide();
     if (key !== 'run' && !this.available[key]) return;
     if (this.actions[key].disabled) return;
     const d = this.day;
@@ -340,7 +403,6 @@ export class Board {
   key(event) {
     const key = event.key.toLowerCase();
     if (key === 'escape' || key === 'p') {
-      // Otherwise Chrome also sends a native cancel to the newly opened dialog.
       event.preventDefault();
       return this.openModal('pause');
     }
@@ -402,7 +464,6 @@ export class Board {
       if (g.ghost) {
         this.suppress = true;
         const dx = g.startX - e.clientX, dy = Math.abs(g.startY - e.clientY);
-        // A quick horizontal flick is distinct from a deliberate grid drag.
         const swipe = g.touch && this.day.time >= INTRO && this.day.get(g.id).zone === 'ram' &&
           e.timeStamp - g.startedAt < 280 && dx > 55 && dx > 3 * dy;
         const at = swipe ? 'store' : this.target(e.clientX,e.clientY);

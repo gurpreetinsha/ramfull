@@ -43,19 +43,21 @@ function plan(seed) {
     return Math.floor(n / 4294967296 * max);
   };
   const waves = [
-    ['milk email call', 'viva debug data', 'tea scroll', 'slides circuit quiz'],
-    ['git bill clean', 'data print debug', 'team exam', 'scroll tea', 'call email milk'],
-    ['lab quiz slides', 'print viva data', 'wash clean git', 'tea scroll', 'code circuit lab'],
-    ['debug data viva', 'bill milk call', 'print git email', 'wash clean bill', 'git milk call', 'data debug viva', 'call email milk']
+    ['milk email call', 'viva debug data', 'tea scroll', 'slides quiz'],
+    ['git bill clean', 'lab code slides', 'data viva debug', 'tea scroll', 'email milk call'],
+    ['exam lab circuit', 'wash clean git', 'viva data debug', 'scroll tea', 'code slides quiz'],
+    ['debug data viva', 'bill milk call', 'git clean email']
   ];
   let time = 0;
   return waves.flatMap((wave, i) => wave.map(options => {
     const pool = options.split(' ');
     const key = pool[roll(pool.length)];
     const [, , , cost, duration, , prep] = catalog[key];
-    time += [12, 9, 7, 5][i] + roll(3) - 1;
-    const budget = cost < 0 ? 15 : duration + prep + [37, 32, 25, 20][i] + roll(6);
-    return { key, time: Math.min(time, 169) * 10, budget };
+    // Very gentle opening spacing & generous budgets, then steady fun pacing into evening.
+    time += [14, 10, 7, 5][i] + roll(3) - 1;
+    const rawPrep = i === 0 ? Math.min(prep, 1) : prep;
+    const budget = cost < 0 ? 22 : duration + rawPrep + [58, 44, 34, 28][i] + roll(6);
+    return { key, time: Math.min(time, 165) * 10, budget, prepCap: i === 0 ? 10 : undefined };
   }));
 }
 
@@ -83,21 +85,21 @@ export class Day {
     this.events = [];
     this.tasks = [];
     this.serial = 0;
-    this.add('exam', 64, 0);
-    this.add('code', 43, 6);
-    this.add('lab', 34, 14);
-    this.add('wash', 52, 18);
-    this.add('reply', 36);
-    this.add('rent', 47);
-    this.add('scroll', 20);
+    // Calm, uncluttered start: 2 tasks in RAM (6/24 slots), 2 in Inbox, generous deadlines.
+    this.add('lab', 105, 0);
+    this.add('wash', 90, 6);
+    this.add('reply', 100, -1, 0);
+    this.add('tea', 70, -1, 0);
   }
 
-  add(key, budget, at = -1) {
+  add(key, budget, at = -1, prepCap) {
     const [name, icon, size, cost, seconds, work, prep] = catalog[key];
+    const rawPrep = at < 0 ? prep * 10 : 0;
     const task = {
       id: ++this.serial, group: this.serial, key, name, icon, size, cost, work,
       at, zone: at < 0 ? 'inbox' : 'ram', total: seconds * 20, left: seconds * 20,
-      arrived: this.time, due: Math.min(DAY, this.time + budget * 10), prep: at < 0 ? prep * 10 : 0
+      arrived: this.time, due: Math.min(DAY, this.time + budget * 10),
+      prep: prepCap === undefined ? rawPrep : Math.min(rawPrep, prepCap)
     };
     this.tasks.push(task);
     this.peak = Math.max(this.peak, this.count('inbox'));
@@ -244,7 +246,7 @@ export class Day {
     if (this.missed > MAX_MISSES) this.outcome = 'deadlines';
   }
 
-  arrive({ key, budget }) {
+  arrive({ key, budget, prepCap }) {
     const perk = catalog[key][3] < 0;
     if (perk && (this.focus || this.count('inbox') >= SIZE.inbox)) return;
     if (this.count('inbox') >= SIZE.inbox) {
@@ -252,7 +254,7 @@ export class Day {
       if (optional) this.tasks.splice(this.tasks.indexOf(optional), 1);
       else { this.outcome = 'overflow'; return; }
     }
-    this.emit('arrival', this.add(key, budget));
+    this.emit('arrival', this.add(key, budget, -1, prepCap));
   }
 
   step() {

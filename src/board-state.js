@@ -45,3 +45,43 @@ export function primary(day, task) {
     disabled:tired, cost:task.cost
   };
 }
+
+// Quiet, progressive 4-step onboarding coach derived from live game state.
+export function coachFor(day, progress) {
+  if (!progress.enabled || progress.dismissed) return null;
+  if (!progress.loaded && day.count('inbox') > 0) {
+    return {
+      step: 1, total: 4, target: 'inbox', action: 'Skip',
+      text: progress.started
+        ? 'Tap a card in Incoming to load it into RAM.'
+        : 'Tap a card in Incoming to load it into RAM. The clock starts on your first move.'
+    };
+  }
+  if (!progress.ran) {
+    return {
+      step: 2, total: 4, target: progress.selected ? 'run' : 'ram', action: 'Skip',
+      text: progress.selected
+        ? 'Tap Execute (or tap the card again) to start it.'
+        : 'Tap a card in RAM twice — or select it and tap Execute.'
+    };
+  }
+  if (day.canSync && !progress.synced) {
+    return {
+      step: 3, total: 4, target: 'sync', action: 'Skip',
+      text: 'Card turned gold! Tap it (or press S) for +50 pts & +4 energy.'
+    };
+  }
+  if (!progress.finished && !progress.synced) {
+    return {
+      step: 3, total: 4, target: 'none', action: 'Skip',
+      text: 'Wait for the green bar to turn gold, then tap it for a Sync bonus. You can queue 1 more task meanwhile.'
+    };
+  }
+  if (day.done < 2 && day.time < 600) {
+    return {
+      step: 4, total: 4, target: 'none', action: 'Got it',
+      text: 'Goal: finish 10 Work (+w cards) before 8 PM. Keep Missed under 3. Extra tools appear after 30s.'
+    };
+  }
+  return null;
+}
