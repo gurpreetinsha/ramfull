@@ -156,11 +156,11 @@ function end(day) {
 
 const lessons = [
   {title:'Step 1 · Load', text:'Tap <b>Reply to Sam</b> in Incoming. It will be placed in RAM automatically.', target:'[data-id="5"]'},
-  {title:'Step 2 · Select', text:'Tap <b>Reply to Sam</b> in Working RAM to select it.', target:'[data-id="5"]'},
-  {title:'Step 3 · Execute', text:'Press <b>Execute</b> to run the task. The clock starts after the tutorial.', target:'[data-act="run"]'},
-  {title:'Step 4 · Try real work', text:'Select <b>Project code</b> in RAM. Projects add to your work goal.', target:'[data-id="2"]'},
-  {title:'Step 5 · Run the project', text:'Press <b>Execute</b>. When its card turns gold, tap it to <b>Sync</b> for a bonus.', target:'[data-act="run"]'},
-  {title:'You\'re ready!', text:'Keep doing projects to reach <b>10 work</b>. You can miss a few tasks. Use Pause → How to play whenever you need a reminder.', target:''}
+  {title:'Step 2 · Execute', text:'The task is selected! Press <b>Execute</b> below to run it.', target:'[data-act="run"]'},
+  {title:'Step 3 · Pick a project', text:'Select <b>Project code</b> in Working RAM. Projects earn work units.', target:'[data-id="2"]'},
+  {title:'Step 4 · Execute project', text:'Now press <b>Execute</b> again to queue the project. It will run after the first task.', target:'[data-act="run"]'},
+  {title:'Step 5 · Ready to go', text:'The timer will start when you continue. When the running card turns gold, tap it to <b>Sync</b> for a bonus.', target:''},
+  {title:'You\'re ready!', text:'Reach <b>10 work</b> before time runs out. Classic mode gives you more breathing room. Good luck!', target:''}
 ];
 
 function startTutorial() {
@@ -182,7 +182,7 @@ function updateTutorial() {
   }
   guide.innerHTML = `<div class="tutorial-step">${step.title}</div><p>${step.text}</p><div class="tutorial-buttons">
     ${button('tutorialSkip','Skip tutorial','key')}
-    ${tutorial.step === lessons.length-1 ? button('tutorialDone','Start playing','key yellow') : ''}
+    ${tutorial.step >= 4 ? button('tutorialDone','Start playing','key yellow') : ''}
     </div>`;
   app.querySelectorAll('.tutorial-target').forEach(el => el.classList.remove('tutorial-target'));
   if (step.target) {
@@ -204,10 +204,9 @@ function advanceTutorial(kind, task) {
   if (!tutorial || !board) return;
   const n = tutorial.step;
   if ((n === 0 && kind === 'place' && task?.key === 'reply') ||
-      (n === 1 && kind === 'select' && task?.key === 'reply') ||
-      (n === 2 && kind === 'run' && task?.key === 'reply') ||
-      (n === 3 && kind === 'select' && task?.key === 'code') ||
-      (n === 4 && kind === 'run' && task?.key === 'code')) {
+      (n === 1 && kind === 'run' && task?.key === 'reply') ||
+      (n === 2 && kind === 'select' && task?.key === 'code') ||
+      (n === 3 && kind === 'run' && task?.key === 'code')) {
     tutorial.step++;
     board?.pause();
     updateTutorial();
