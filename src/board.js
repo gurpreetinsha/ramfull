@@ -282,7 +282,8 @@ export class Board {
       const state = active ? 'Running' : t.id === d.next ? 'Queued' : t.prep ? 'Preparing' :
         t.cost > d.energy ? 'Low energy' : t.cost < 0 ? 'Optional' : t.work ? '+' + t.work + ' work' : '';
       subject = t.name;
-      info = [due, state, !active && !t.prep ? seconds(runTicks(t, d.focus)) + ' run' : ''].filter(Boolean).join(' · ');
+      const ready = !active && !t.prep && t.cost <= d.energy;
+      info = [due, state, ready ? seconds(runTicks(t, d.focus)) + ' run' : ''].filter(Boolean).join(' · ');
     } else if (!d.count('ram')) {
       subject = d.count('inbox') ? 'Load a task' : d.count('stored') ? 'Restore a task' : 'All caught up';
       info = d.count('inbox') ? 'Tap Incoming to fill RAM.' : d.count('stored') ? 'Tap a stored card.' :

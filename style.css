@@ -236,6 +236,7 @@ dialog.help{width:min(95vw,31em)}
 .desk .window{min-width:0;min-height:0}
 .desk header,.disk header{gap:.45em;font-size:1.04em;height:calc(4.22 * var(--unit));padding:.15em .7em}
 .desk header b,.disk header b{margin-left:auto;font-size:.86em;color:#373966}
+.desk header b.warning{color:#901233}
 .game .window>header{background:#afbefc;box-shadow:inset 0 calc(.73 * var(--line)) #d9dcff}
 .game .incoming>header{background:#a4c9ff}
 #inbox,#ram{flex:1;min-height:0;margin:calc(1 * var(--unit))}
@@ -362,16 +363,18 @@ dialog.help{width:min(95vw,31em)}
   #inbox:is([data-count="6"],[data-count="7"]) .stats{margin-left:auto;flex:none}
   #inbox:is([data-count="6"],[data-count="7"]) .art-tile{width:1.45em}
   #inbox:is([data-count="6"],[data-count="7"]) .task:after{display:none}
+  .with-storage #ram .task-data{flex-direction:row;align-items:center;gap:.52em}
+  .with-storage #ram .task .art-tile{max-width:1.85em}
 }
 @media(min-aspect-ratio:9/5){
   .game .canvas{height:95%;gap:calc(.86 * var(--unit))}
   .game .task{font-size:.93em}
   #inbox .task{font-size:.89em}
   #ram{gap:2.3% 1%;padding:.95%}
-  .with-storage .task .art-tile{max-width:1.85em}
   .with-storage .desk header{height:calc(3.6 * var(--unit))}
   .game.with-storage .task{padding-block:.12em .3em}
   .game .rack{height:calc(7.3 * var(--unit))}
+  .many-tools .rack{padding-block:.3em .41em}
 }
 
 /* The detail pane lends space to tools, so tapping a card doesn't move it. */
@@ -445,6 +448,7 @@ dialog.help{width:min(95vw,31em)}
 }
 @media(max-aspect-ratio:6/5) and (min-aspect-ratio:7/10){
   .desk{grid-template-rows:25% minmax(0,1fr)}
+  .with-storage .desk{grid-template-rows:28% minmax(0,1fr)}
   #ram .task{font-size:1em}
   #ram .task-data{gap:.1em}
   #ram .task .art-tile{width:1.84em}
