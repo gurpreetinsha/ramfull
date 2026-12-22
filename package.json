@@ -1,0 +1,12 @@
+{
+  "name": "ram-full",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A three-minute, 24-slot BrainOS strategy game",
+  "type": "module",
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" }
+}
