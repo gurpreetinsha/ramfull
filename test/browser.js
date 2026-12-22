@@ -40,6 +40,24 @@ try {
     };
     await shot('menu');
     await page.click('[data-do=start]');
+    assert.equal(await page.locator('#tutorial-guide').count(),1);
+    assert.equal(await page.locator('[data-id="8"]').count(),1);
+    // The tutorial pauses the simulation until dismissed.
+    await page.clock.runFor(1000);
+    assert.equal(await page.locator('#time').textContent(),'03:00');
+    await page.click('[data-do=tutorialSkip]');
+    await page.click('[data-id="8"]');
+    assert.ok((await page.locator('#description').textContent()).includes('1.5× speed'));
+    await page.click('[data-act=run]');
+    await page.clock.runFor(2000);
+    assert.equal(await page.locator('[data-id="8"]').count(),0);
+    assert.ok((await page.locator('#description').textContent()).includes('Drink boost: 1.5× / 15s'));
+    await page.clock.runFor(15000);
+    assert.ok(!(await page.locator('#description').textContent()).includes('Drink boost:'));
+    // Exercise the original challenge rules separately from Classic's easier
+    // deadlines and bonus cards, so the loss and parity assertions stay valid.
+    await page.goto('http://127.0.0.1:8080/?day=193405');
+    await page.click('[data-do=playShared]');
     await shot('board');
     assert.equal(await page.locator('#ram .task').count(),4);
     assert.equal(await page.locator('.selected').count(),0);
