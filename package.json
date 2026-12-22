@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node serve.js",
+    "bundle": "node bundle.js",
     "test": "node --test test/*.test.js"
   },
   "engines": { "node": ">=20" }

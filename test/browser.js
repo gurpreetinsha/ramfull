@@ -35,6 +35,7 @@ try {
         el => el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2
       ).map(el => [el.className,el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]));
       console.log(width,scene,JSON.stringify(overflow));
+      assert.deepEqual(overflow, [], width+'px '+scene+' overflow');
     };
     await shot('menu');
     await page.click('[data-do=start]');
@@ -94,6 +95,34 @@ try {
     assert.deepEqual(errors,[]);
     await page.close();
   }
+  // Independently validate the portable file, including touch and pointer input.
+  const offline = await browser.newPage({hasTouch:true,viewport:{width:1366,height:768}});
+  offline.setDefaultTimeout(6000);
+  const faults = [];
+  offline.on('pageerror', err => faults.push(err.message));
+  offline.on('request', r => { if (/^https?:/.test(r.url())) faults.push(r.url()); });
+  await offline.goto(new URL('../dist/RAM-FULL.html',import.meta.url).href);
+  await offline.tap('[data-do=daily]');
+  await offline.tap('[data-do=code]');
+  await offline.fill('input','20260412');
+  await offline.tap('[data-do=enterCode]');
+  await offline.dragAndDrop('#inbox [data-id="5"]', '[data-cell="22"]');
+  assert.ok((await offline.locator('#ram [data-id="5"]').getAttribute('style')).includes('4 / 5'));
+  await offline.tap('[data-id="4"]');
+  await offline.tap('[data-act="run"]');
+  await offline.locator('.sync').waitFor();
+  await offline.tap('.sync');
+  assert.equal(await offline.locator('#points').textContent(),'50 pts');
+  await offline.keyboard.press('Escape');
+  await offline.click('[data-do="settings"]');
+  await offline.click('dialog [data-do="motion"]');
+  await offline.click('dialog .wide');
+  await offline.click('[data-do=help]');
+  await offline.click('.dialog-body .wide');
+  await offline.click('[data-do=leave]');
+  await offline.click('[data-do=menu]');
+  assert.ok(await offline.locator('.launcher').isVisible());
+  assert.deepEqual(faults,[]);
 } finally {
   await browser?.close();
   server.kill();
