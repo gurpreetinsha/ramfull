@@ -88,7 +88,7 @@ function begin(type) {
   }
   const day = new Day(seed, {easy:mode === 'classic'});
   app.className = 'game';
-  board = new Board(app, day, {play, notify, openModal, end, mode, tutorialEvent:advanceTutorial});
+  board = new Board(app, day, {play, notify, openModal, end, mode, tutorialEvent:advanceTutorial, tutorialStep:() => tutorial?.step ?? -1});
   if (mode === 'classic' && !profile.tutorialDone) startTutorial();
   music(profile.sound && profile.music);
   play('start');
