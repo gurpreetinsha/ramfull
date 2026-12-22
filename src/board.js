@@ -67,6 +67,7 @@ export class Board {
     this.openModal = services.openModal;
     this.end = services.end;
     this.notify = services.notify;
+    this.tutorialEvent = services.tutorialEvent || (() => {});
     this.life = new AbortController();
     root.innerHTML = layout(services.mode);
     this.ui = Object.fromEntries([...root.querySelectorAll('[id]')].map(el => [el.id, el]));
@@ -78,6 +79,7 @@ export class Board {
   }
 
   start() {
+    if (document.querySelector('#tutorial-guide')) return;
     if (this.started) return;
     this.started = true;
     this.resume();
@@ -298,29 +300,39 @@ export class Board {
   choose(id, at) {
     const t = this.day.get(id);
     if (!t) return;
+    const guide = document.querySelector('#tutorial-guide');
+    if (guide && !((guide.textContent.includes('Step 1') || guide.textContent.includes('Step 2')) && t.key === 'reply' || (guide.textContent.includes('Step 4') && t.key === 'code'))) return;
     if (id === this.day.active && this.day.sync()) { this.render(); return; }
     if (t.zone !== 'ram' || at !== undefined) {
       if (!this.day.place(id, at)) return this.reject(this.available.store ? 'No space. Offload a task.' : 'Make space in one row.');
       this.start();
       this.play('place');
+      this.tutorialEvent('place',t);
     } else if (this.selected === id && id !== this.day.active) {
       if (t.cost > this.day.energy && !this.day.rest) return this.reject('Low energy. Choose Rest.');
       return this.action('run');
     } else this.play('tap');
     this.selected = id;
     this.render();
+    this.tutorialEvent('select',t);
   }
 
   reject(text) { this.play('no'); this.notify(text); }
 
   action(key) {
+    if (document.querySelector('#tutorial-guide') && key !== 'run') return;
     if (key !== 'run' && !this.available[key]) return;
     if (this.actions[key].disabled) return;
     const d = this.day;
     if (key === 'split') return this.openModal('split');
     if (key === 'store') d.offload(this.selected);
     if (key === 'run' && this.selected === d.active && d.sync()) return this.render();
-    if (key === 'run') d.run(this.selected);
+    if (key === 'run') {
+      const guide = document.querySelector('#tutorial-guide');
+      if (guide && !(guide.textContent.includes('Step 3') && d.get(this.selected)?.key === 'reply' || guide.textContent.includes('Step 5') && d.get(this.selected)?.key === 'code')) return;
+      const job = d.get(this.selected);
+      if (d.run(this.selected)) this.tutorialEvent('run', job);
+    }
     if (key === 'focus') d.concentrate();
     if (key === 'rest') d.takeBreak();
     this.start();
