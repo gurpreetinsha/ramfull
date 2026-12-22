@@ -11,7 +11,7 @@ const chip = data('chip.svg','image/svg+xml');
 const css = ':root{' + assets + '}\n' + read('style.css')
   .replace(/url\(assets\/(\w+)\.webp\)/g, 'var(--$1)')
   .replace('assets/brain.woff', data('brain.woff','font/woff'));
-const js = ['game', 'art', 'sound', 'board', 'app'].map(name => read('src/' + name + '.js')
+const js = ['game', 'art', 'sound', 'board-state', 'board', 'app'].map(name => read('src/' + name + '.js')
   .replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n')
   .replace('url(assets/${file}.webp)', 'var(--${file})')
   .replaceAll('assets/chip.svg', chip);

@@ -97,7 +97,7 @@ export class Day {
     const task = {
       id: ++this.serial, group: this.serial, key, name, icon, size, cost, work,
       at, zone: at < 0 ? 'inbox' : 'ram', total: seconds * 20, left: seconds * 20,
-      due: Math.min(DAY, this.time + budget * 10), prep: at < 0 ? prep * 10 : 0
+      arrived: this.time, due: Math.min(DAY, this.time + budget * 10), prep: at < 0 ? prep * 10 : 0
     };
     this.tasks.push(task);
     this.peak = Math.max(this.peak, this.count('inbox'));
