@@ -159,8 +159,7 @@ const lessons = [
   {title:'Step 2 · Execute', text:'The task is selected! Press <b>Execute</b> below to run it.', target:'[data-act="run"]'},
   {title:'Step 3 · Pick a project', text:'Select <b>Project code</b> in Working RAM. Projects earn work units.', target:'[data-id="2"]'},
   {title:'Step 4 · Execute project', text:'Now press <b>Execute</b> again to queue the project. It will run after the first task.', target:'[data-act="run"]'},
-  {title:'Step 5 · Ready to go', text:'The timer will start when you continue. When the running card turns gold, tap it to <b>Sync</b> for a bonus.', target:''},
-  {title:'You\'re ready!', text:'Reach <b>10 work</b> before time runs out. Classic mode gives you more breathing room. Good luck!', target:''}
+  {title:'Step 5 · Ready to go', text:'The timer will start when you continue. When the running card turns gold, tap it to <b>Sync</b> for a bonus. Reach <b>10 work</b> to win!', target:''}
 ];
 
 function startTutorial() {
