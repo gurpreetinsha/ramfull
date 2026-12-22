@@ -46,6 +46,9 @@ try {
     await page.click('[data-do=split]');
     assert.equal(await page.locator('#energy').textContent(),'89/100');
     await page.click('[data-do=pause]');
+    const frozen = await page.locator("#time").textContent();
+    await page.clock.runFor(2000);
+    assert.equal(await page.locator("#time").textContent(), frozen);
     assert.ok(await page.locator('dialog').isVisible());
     await page.click('.dialog-body [data-do=back]');
     await page.click('[data-id="5"]');
@@ -57,7 +60,8 @@ try {
     await page.keyboard.press('f');
     await page.keyboard.press('r');
     await shot('running');
-    await page.clock.runFor(42000);
+    // Analysis, code and payment expire by 47s even when Sam is queued.
+    await page.clock.runFor(55000);
     assert.equal(await page.locator('.report h1').getAttribute('aria-label'),'Day failed');
     await shot('loss');
     await page.click('[data-do=retry]');
