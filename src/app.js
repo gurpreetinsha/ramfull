@@ -69,6 +69,7 @@ function menu() {
           <p>One brain. 24 slots. 180 seconds.</p>
           ${button('start', icon('play') + 'Start day', 'key yellow launch')}
           ${button('help', icon('book') + 'How to play', 'key guide')}
+          ${button('tutorialMenu', 'Play tutorial again', 'key guide')}
         </div>
       </section>
     </div>
@@ -113,7 +114,7 @@ function end(day) {
   save();
   play(won ? 'clear' : 'lose');
   const loss = {
-    deadlines: 'Three misses. Try the shortest deadlines first.',
+    deadlines: (day.easy ? 'Five misses.' : 'Three misses.') + ' Try the shortest deadlines first.',
     overflow: 'Inbox full. Tap incoming tasks to load them.',
     work: 'Short on work. Prioritize projects and labs.'
   };
@@ -129,7 +130,7 @@ function end(day) {
         <div class="report-content">
           <h1 aria-label="${won ? 'Day clear!' : 'Day failed'}">${won ? icon('clear') : icon('alarm') + 'Day failed!'}</h1>
           ${row('book','Work units',day.work + '/10',day.work >= 10)}
-          ${row('alarm','Missed deadlines',day.missed + '/2',day.missed <= 2)}
+          ${row('alarm','Missed deadlines',day.missed + '/' + (day.easy ? 4 : 2),day.missed <= (day.easy ? 4 : 2))}
           ${row('inbox','Peak queue',day.peak + '/7',day.outcome !== 'overflow')}
           <p class="insight ${won ? 'win' : ''}">${won ? (day.closest ? day.closest.name + ' done with ' + (day.closest.margin / 10) + 's to spare!' : 'All done!') : loss[day.outcome]}</p>
           <div class="result-score">${icon('cup')} ${lastRecord ? 'New best' : 'Score'} ${day.score} · ${day.bestStreak}× combo
@@ -155,8 +156,8 @@ function end(day) {
 
 const lessons = [
   {title:'Step 1 · Load', text:'Tap <b>Reply to Sam</b> in Incoming. It will be placed in RAM automatically.', target:'[data-id="5"]'},
-  {title:'Step 2 · Select', text:'Tap the <b>Reply to Sam</b> card in Working RAM to select it.', target:'[data-id="5"]'},
-  {title:'Step 3 · Execute', text:'Press <b>Execute</b> to finish the task. The clock begins when you act.', target:'[data-act="run"]'},
+  {title:'Step 2 · Select', text:'Tap <b>Reply to Sam</b> in Working RAM to select it.', target:'[data-id="5"]'},
+  {title:'Step 3 · Execute', text:'Press <b>Execute</b> to run the task. The clock starts after the tutorial.', target:'[data-act="run"]'},
   {title:'Step 4 · Try real work', text:'Select <b>Project code</b> in RAM. Projects add to your work goal.', target:'[data-id="2"]'},
   {title:'Step 5 · Run the project', text:'Press <b>Execute</b>. When its card turns gold, tap it to <b>Sync</b> for a bonus.', target:'[data-act="run"]'},
   {title:'You\'re ready!', text:'Keep doing projects to reach <b>10 work</b>. You can miss a few tasks. Use Pause → How to play whenever you need a reminder.', target:''}
@@ -208,6 +209,7 @@ function advanceTutorial(kind, task) {
       (n === 3 && kind === 'select' && task?.key === 'code') ||
       (n === 4 && kind === 'run' && task?.key === 'code')) {
     tutorial.step++;
+    board?.pause();
     updateTutorial();
   }
 }
@@ -226,7 +228,7 @@ async function share(day) {
 }
 
 function help() {
-  return `<p>Finish 10 work units by 8 PM. A third missed deadline or an overflowing inbox ends the day.</p>
+  return `<p>Finish 10 work units by 8 PM. Classic mode allows 4 misses; Daily challenges allow 2. An overflowing inbox also ends the day.</p>
    <div class="tips">
     <p>${icon('ram')}<span><b>Load</b> · Tap an incoming card or drag it to open slots. Shorter bars mean less time. A red bar means 10 seconds or less.</span></p>
     <p>${icon('play')}<span><b>Execute</b> · Tap a RAM card to see its deadline. Tap again to run or queue it. Green adds energy. Amber spends it.</span></p>
@@ -327,6 +329,7 @@ document.addEventListener('click', e => {
   if (!['start','retry','playDaily','playShared'].includes(action)) play('tap');
   switch (action) {
     case 'start': begin('classic'); break;
+    case 'tutorialMenu': begin('classic'); startTutorial(); break;
     case 'tutorialSkip': case 'tutorialDone': finishTutorial(); break;
     case 'enterCode': {
       const value = dialog.querySelector('input').value.trim();
