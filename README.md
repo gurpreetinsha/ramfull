@@ -12,12 +12,22 @@ For a portable copy, run `npm run bundle`. Open **dist/RAM-FULL.html** in a mode
 
 ## Your first minute
 
-1. Pick a card in Working RAM. **Execute** starts the clock. You can inspect the board first. Moving, splitting or queuing a task also starts time.
-2. Tap an incoming card to auto-fit it or drag it onto contiguous cells in a single row. Loaded tasks prepare in parallel. Queue your next task while the current one runs.
-3. Tap the running card when it turns gold to **Sync** for 50 points and up to four energy. Finish jobs within 12 seconds of each other to build a combo.
-4. Use **Focus** to work 50% faster for 18 seconds. It recharges 45 seconds after activation. **Rest** pauses execution for five seconds and restores up to 25 energy. Neither stops deadlines.
-5. **Offload** or drag a RAM card to Storage to park up to four jobs. Tap a stored job to reload it with two extra seconds of prep. **Fragment** divides an eligible job into two pieces with one shared deadline. Keep completed work even if the second half expires.
-6. Big jobs count toward the work goal. Chores earn points and still count as misses. Chai and Reels are optional energy boosts. Their expirations are free.
+1. Tap an incoming card to auto-fit it or drag it onto adjacent cells in one row. The first move or execution starts the day. You can inspect RAM first.
+2. Tap a RAM card to see its exact deadline. Its bar shrinks over its lifetime and turns red in the last 10 seconds. Green amounts restore energy. Amber amounts spend it. Red costs exceed your energy.
+3. Tap the selected card again or press **Execute**. Loaded tasks prepare in parallel. You can queue one more job while busy. Tap a queued card again to cancel its place in line.
+4. Tap the running card when it turns gold to **Sync** for 50 points and up to four energy. Finish jobs within 12 seconds of each other to build a combo.
+5. Big jobs count toward the work goal. Chores earn points and still count as misses. Chai and Reels are optional energy boosts. Their expirations are free.
+
+### After 30 seconds of play
+
+Each tool and its shortcut appear when useful. Deadlines keep moving during Rest and in Storage.
+
+| Tool | When it appears | Effect |
+| --- | --- | --- |
+| Rest | 30 energy or less | Pause work for 5 seconds to regain up to 25 energy. |
+| Storage | RAM is full, an incoming card cannot fit in one row, or a card is stored | Park up to four cards. Swipe a RAM card left or drag it down to offload even when the shelf is closed. Tap to restore with 2 seconds of extra prep. |
+| Fragment | An eligible project is selected | Divide the work and energy cost between two pieces with a shared deadline. Keep work already completed. |
+| Focus | A selected or running job has at least 6 seconds of work or at most 6 seconds to spare | Work 50% faster for 18 seconds. The button tracks the 45-second cooldown from activation. |
 
 Pause to check the rules or turn on study beats. Switching tabs pauses play automatically. Sound, motion and records are local to this browser when storage is available.
 
@@ -40,6 +50,7 @@ Work is worth 100 points per unit. Each finished job adds 50, a point per remain
 ## Development
 
 - `src/game.js` owns the seeded schedule, RAM placement, timers, queue and scoring. Each tick is 100 ms. Jobs finishing exactly on deadline count.
+- `src/board-state.js` derives deadline bars, tool visibility and the primary action from game state. The balance simulation uses the same unlock rules.
 - `src/board.js` reconciles live task buttons, handles input and tracks elapsed foreground time. Drag previews use animation frames only during pointer movement. CSS interpolates progress between model ticks.
 - `src/app.js` handles screens, dialogs, accessibility preferences, challenge links and local records.
 - `src/art.js` maps the supplied BrainOS concept sheets to sprite viewports. The room and portrait illustrations, BrainOS font, chip and synthesized sounds are bundled locally.

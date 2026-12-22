@@ -57,6 +57,15 @@ try {
     await page.clock.runFor(100);
     assert.equal(await page.locator('#tools button:visible').count(),2);
     assert.ok(await page.locator('[data-act=rest]').isHidden());
+    // Changing context between taps must not move the second tap target.
+    const grid = await page.locator('#ram').boundingBox();
+    await page.click('#ram [data-id="4"]');
+    assert.ok(await page.locator('#tools').isHidden());
+    assert.deepEqual(await page.locator('#ram').boundingBox(),grid);
+    await page.click('#ram [data-id="3"]');
+    assert.deepEqual(await page.locator('#ram').boundingBox(),grid);
+    assert.equal(await page.locator('[data-act=split] small').textContent(),'-11 / -11');
+    assert.equal(await page.locator('[data-act=run] b').textContent(),'-22');
     await shot('tools');
     await page.click('[data-act=split]');
     await shot('split');
@@ -68,7 +77,18 @@ try {
     assert.equal(await page.locator("#time").textContent(), frozen);
     assert.ok(await page.locator('dialog').isVisible());
     await page.click('.dialog-body [data-do=back]');
-    await page.dragAndDrop('#ram [data-id="5"]', '.rack');
+    if (width === 390) {
+      // Playwright's touchscreen helper only taps. Use Chromium's native
+      // touch events for a quick left swipe that ends inside the RAM grid.
+      const touch = await page.context().newCDPSession(page);
+      const rect = await page.locator('#ram [data-id="5"]').boundingBox();
+      const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+      for (const [type,delta] of [['touchStart',0],['touchMove',40],['touchMove',80],['touchEnd',80]]) {
+        await touch.send('Input.dispatchTouchEvent', {type,touchPoints:type === 'touchEnd' ? [] : [{x:x-delta,y}]});
+      }
+      await touch.detach();
+      await page.locator('#stored .task').waitFor();
+    } else await page.dragAndDrop('#ram [data-id="5"]', '.rack');
     await shot('shelf');
     assert.equal(await page.locator('#stored .task').count(),1);
     await page.click('#stored .task');
@@ -87,6 +107,7 @@ try {
       // Drive the same deadline-first policy as the model tests with DOM input.
       const {Day} = await import('../src/game.js');
       const model = new Day(193405);
+      let rests = 0;
       await page.goto('http://127.0.0.1:8080/?day=193405');
       await page.click('[data-do=playShared]');
       for (let n=0; n<180; n++) {
@@ -95,7 +116,13 @@ try {
         for (const t of jobs) if (t.zone === 'inbox' && model.place(t.id)) actions.push(t.id);
 
         const job = jobs.find(t => t.zone === 'ram' && t.id !== model.active);
-        if (!model.active && job && job.cost > model.energy && model.takeBreak()) actions.push('rest');
+        if (!model.active && job && job.cost > model.energy && model.takeBreak()) {
+          const rest = page.locator('[data-act=rest]');
+          assert.ok(await rest.isVisible());
+          assert.equal(await rest.locator('small').textContent(),'+25 / 5s');
+          actions.push('rest');
+          rests++;
+        }
         if (job && !model.next && model.run(job.id)) actions.push(job.id,'run');
         await page.evaluate(steps => {
           for (const key of steps) {
@@ -108,6 +135,7 @@ try {
         await page.clock.runFor(1000);
         if (n === 141) await shot('evening');
       }
+      assert.ok(rests > 0);
       assert.equal(await page.locator('.report h1').getAttribute('aria-label'),'Day clear!');
       assert.ok((await page.locator('.result-score').textContent()).includes(String(model.score)));
       await shot('summary');

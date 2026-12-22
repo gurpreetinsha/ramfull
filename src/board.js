@@ -49,9 +49,10 @@ function layout(mode) {
         <span id="points"></span>
       </div>
       <div id="tools" hidden>${utilities.map(([key,sprite,label,title]) =>
-        `<button data-act="${key}" class="key" title="${title}">${icon(sprite)}<span>${label}</span><small></small></button>`
+        `<button data-act="${key}" class="key" title="${title}">${icon(sprite)}<span>${label}</span>
+          <small>${key === 'split' || key === 'rest' ? icon('zap') : ''}<span></span></small></button>`
       ).join('')}</div>
-      <button data-act="run" class="key yellow" aria-keyshortcuts="Space">${icon('play')}<span>Execute</span><b hidden></b></button>
+      <button data-act="run" class="key yellow" aria-keyshortcuts="Space">${icon('play')}<span>Execute</span><b hidden>${icon('zap')}<span></span></b></button>
     </section>
   </div>`;
 }
@@ -204,6 +205,7 @@ export class Board {
     const signature = [t.zone, t.at, t.name].join('/');
     if (node.dataset.state !== signature) {
       node.dataset.state = signature;
+      delete node.dataset.remaining;
       node.className = 'task size' + t.size;
       node.style.gridArea = ram ? `${Math.floor(t.at/COLS)+1} / ${t.at%COLS+1} / span 1 / span ${t.size}` : '';
       node.style.order = t.due;
@@ -258,7 +260,8 @@ export class Board {
     badge.hidden = !value;
     badge.classList.toggle('gain', !!action.gain || action.cost < 0);
     badge.classList.toggle('short', !!t && t.cost > d.energy);
-    put(badge, value);
+    badge.querySelector('.ico').classList.toggle('points', !!action.gain);
+    put(badge.querySelector('span'), value);
     const active = !!t && t.id === d.active;
     if (!ui.tools.hidden) {
       const pair = d.pieces(t?.id);
@@ -266,11 +269,11 @@ export class Board {
       disable(a.split, !pair);
       disable(a.focus, d.cooldown);
       disable(a.rest, d.energy === 100 || d.rest);
-      put(a.store.querySelector('small'), '2s reload');
-      put(a.split.querySelector('small'), pair ? pair.map(p => signed(p.cost)).join(' / ') : 'No fee');
-      put(a.focus.querySelector('small'), d.focus ? 'On ' + seconds(d.focus) :
+      put(a.store.querySelector('small span'), '2s reload');
+      put(a.split.querySelector('small span'), pair ? pair.map(p => signed(p.cost)).join(' / ') : '');
+      put(a.focus.querySelector('small span'), d.focus ? 'On ' + seconds(d.focus) :
         d.cooldown ? 'Wait ' + seconds(d.cooldown) : '18s / 45s CD');
-      put(a.rest.querySelector('small'), d.rest ? 'Wait ' + seconds(d.rest) : '+25 / 5s');
+      put(a.rest.querySelector('small span'), d.rest ? 'Wait ' + seconds(d.rest) : '+25 / 5s');
       a.focus.classList.toggle('boost', !!d.focus);
     }
     let subject = 'Choose a task', info = 'Tap to select. Tap again to run.';

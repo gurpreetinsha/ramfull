@@ -59,3 +59,24 @@ test('no early shortcuts and no irrelevant tools, even on a sparse board', () =>
   assert.equal(runTicks(job, 10),95);
   assert.equal(runTicks(job, 180),67);
 });
+
+test('Rest appears at 30 energy and Focus follows the job or its cooldown', () => {
+  const d = new Day(1);
+  d.time = INTRO;
+  d.energy = 31;
+  assert.equal(toolsFor(d).rest, false);
+  d.energy--;
+  assert.equal(toolsFor(d).rest, true);
+  const short = d.get(4);
+  assert.equal(toolsFor(d, short).focus, false);
+  short.due = d.time + runTicks(short,0) + 60;
+  assert.equal(toolsFor(d, short).focus, true);
+  assert.equal(toolsFor(d).focus, false);
+  assert.ok(d.run(1));
+  assert.equal(toolsFor(d).focus, true);
+  assert.ok(d.concentrate());
+  d.get(1).left = 20;
+  assert.equal(toolsFor(d).focus, true);
+  d.cooldown = d.focus = 0;
+  assert.equal(toolsFor(d).focus, false);
+});

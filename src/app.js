@@ -163,15 +163,19 @@ async function share(day) {
 function help() {
   return `<p>Finish 10 work units by 8 PM. A third missed deadline or an overflowing inbox ends the day.</p>
    <div class="tips">
-    <p>${icon('ram')}<span><b>Load</b> · Tap a card to fit it into RAM, or drag it to open slots. Tasks prepare together.</span></p>
-    <p>${icon('play')}<span><b>Execute</b> · Select a card and run it. Queue one more while busy. Big jobs earn work. Chores still have deadlines.</span></p>
-    <p>${icon('cup')}<span><b>Sync</b> · Tap a running card when it glows gold to get 50 points and up to 4 energy. One bonus per task.</span></p>
-    <p>${icon('save')}<span><b>Offload</b> · Store up to 4 tasks. Restoring costs 2s of prep. Deadlines keep ticking.</span></p>
-    <p>${icon('books')}<span><b>Fragment</b> · Split a big job in two. Both parts share one deadline. Keep any work you finish.</span></p>
-    <p>${icon('night')}<span><b>Focus</b> · Run 50% faster for 18s. Finish jobs within 12s of each other for combo points.</span></p>
-    <p>${icon('zap')}<span><b>Rest</b> · Pause execution for 5s to get 25 energy. Reels and Chai restore energy too. Skip them for free.</span></p>
+    <p>${icon('ram')}<span><b>Load</b> · Tap an incoming card or drag it to open slots. Shorter bars mean less time. A red bar means 10 seconds or less.</span></p>
+    <p>${icon('play')}<span><b>Execute</b> · Tap a RAM card to see its deadline. Tap again to run or queue it. Green adds energy. Amber spends it.</span></p>
+    <p>${icon('cup')}<span><b>Sync</b> · Tap a gold runner for 50 points and up to 4 energy. Finish jobs within 12s for combos. Chai and Reels are optional.</span></p>
+    <details>
+      <summary>Tools after 30 seconds</summary>
+      <p>${icon('save')}<span><b>Storage</b> · Appears when a task won’t fit. Swipe a RAM card left or drag it down to offload. Tap to restore with 2s extra prep.</span></p>
+      <p>${icon('books')}<span><b>Fragment</b> · Select a large job to split it. The two energy costs add up to the original. Both parts share a deadline.</span></p>
+      <p>${icon('night')}<span><b>Focus</b> · For long or urgent jobs, work 50% faster for 18s. Recharge starts on use and lasts 45s.</span></p>
+      <p>${icon('zap')}<span><b>Rest</b> · At 30 energy or less, take 5s to restore up to 25. Deadlines keep moving.</span></p>
+      <div class="shortcuts">O offload · X split · F focus · R rest</div>
+    </details>
    </div>
-   <p class="shortcuts">Space run · S sync · O offload · X split · F focus · R rest · Esc pause · 1–7 load</p>
+   <p class="shortcuts">Space run · S sync · 1–7 load · Esc pause</p>
    ${button('back','Got it','key yellow wide')}`;
 }
 
@@ -179,10 +183,10 @@ function splitView() {
   const {day,selected} = board;
   const job = day.get(selected);
   const pair = day.pieces(selected);
-  return `<div class="split-job">${icon(job.icon)}<div>${job.name}<small>${job.size} RAM · ${icon('zap')}${job.cost}</small></div>
+  return `<div class="split-job">${icon(job.icon)}<div>${job.name}<small>${job.size} RAM · <span class="split-cost">${icon('zap')}-${job.cost}</span></small></div>
     <strong>${icon('time')}${Math.ceil((job.due - day.time) / 10)}s left</strong></div>
     <div class="branch">${icon('scissors')}</div>
-    <div class="parts">${pair.map((p,i) => `<div class="${i ? 'peach' : 'mint'}">${icon(i ? 'chart' : 'results')}<div>${i+1}. ${p.name}<small>${p.size} RAM · ${icon('zap')}${p.cost}</small></div></div>`).join('')}</div>
+    <div class="parts">${pair.map((p,i) => `<div class="${i ? 'peach' : 'mint'}">${icon(i ? 'chart' : 'results')}<div>${i+1}. ${p.name}<small>${p.size} RAM · <span class="split-cost">${icon('zap')}-${p.cost}</span></small></div></div>`).join('')}</div>
     <p>${day.energy} energy left. ${day.energy < pair[0].cost ? 'Rest before running.' : day.energy < job.cost ? 'Enough for one part.' : 'Both parts share the deadline.'}</p>
     <footer>${button('back','Cancel','key blue')}${button('split', icon('play') + (day.energy < pair[0].cost ? 'Split task' : day.active || job.prep || day.rest ? 'Split & queue' : 'Split & run part 1'),'key yellow')}</footer>`;
 }

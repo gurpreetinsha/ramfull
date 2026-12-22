@@ -341,7 +341,10 @@ dialog.help{width:min(95vw,31em)}
 #tools{display:flex;align-items:stretch;gap:.6em;font-size:.78em}
 #tools .key{background:#edf0ff;flex-direction:column;gap:.18em;padding:.32em .57em .46em;border-width:calc(.72 * var(--line));box-shadow:0 .16em var(--ink),inset 0 -.14em #bcbfe7}
 #tools .sprite{display:none}
+#tools small,.rack>[data-act=run] b{display:inline-flex;align-items:center;gap:.1em}
 #tools small{font-size:.82em;color:#505579}
+#tools small .ico{width:1em;height:1em}
+#tools button:disabled small .ico,.rack .ico.points{display:none}
 #tools [data-act=split] small{color:var(--cost)}
 #tools [data-act=rest] small,#tools .boost small{color:var(--gain)}
 #tools .boost:disabled{filter:none;background:#e1faef}
@@ -361,11 +364,11 @@ dialog.help{width:min(95vw,31em)}
   #ram{gap:2.3% 1%;padding:.95%}
   .with-storage .task .art-tile{max-width:1.85em}
   .with-storage .desk header{height:calc(3.6 * var(--unit))}
-  .with-storage .game .task{padding-block:.12em .3em}
+  .game.with-storage .task{padding-block:.12em .3em}
   .game .rack{height:calc(7.3 * var(--unit))}
 }
 
-/* Portrait keeps the primary key at the bottom, even as a row of tools appears. */
+/* The detail pane lends space to tools, so tapping a card doesn't move it. */
 @media(max-aspect-ratio:6/5){
   .game{--unit:min(1vw,.59dvh);--line:clamp(2px,.64vw,4px);--panel-gap:calc(var(--unit)*2.6)}
   .game .canvas{
@@ -383,10 +386,11 @@ dialog.help{width:min(95vw,31em)}
   #hint{font-size:.76em;padding:0;position:absolute;left:50%;top:calc(2.85 * var(--unit));color:#303867}
   #inbox:empty+#hint{position:static;margin:auto;font-size:1em}
   #inbox,#ram{margin:calc(1.8 * var(--unit))}
-  #inbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.7%;grid-auto-rows:minmax(0,1fr)}
+  #inbox{container-type:size;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.7%;grid-auto-rows:minmax(0,1fr)}
   #inbox .task{flex-direction:column;justify-content:center;gap:.26em;font-size:.84em;padding:.12em .19em .44em}
   #inbox .art-tile{width:min(2.38em,5dvh)}
   #inbox .task-data{align-items:center;width:100%;gap:.15em;flex:none}
+  #inbox .name{font-size:.94em}
   #inbox .task:after{display:none}
   #inbox .job-state{position:absolute;right:0;top:0}
   #inbox:is([data-count="4"],[data-count="7"]){grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -406,8 +410,13 @@ dialog.help{width:min(95vw,31em)}
   #ram .size2 .name{font-size:.91em}
   #ram :is(.size2,.size3):has(.job-state:not(:empty)) .art-tile{display:none}
   #ram .task-data{gap:.15em}
-  .rack{display:grid;grid-template-columns:100%;height:auto;gap:.46em;padding:.58em .65em .78em}
-  .rack .detail{height:calc(12 * var(--unit));gap:.58em;font-size:1em}
+  .rack{
+    display:grid;grid-template-columns:100%;height:auto;gap:.46em;padding:.58em .65em .78em;
+    grid-template-rows:calc(12 * var(--unit)) calc(12.8 * var(--unit)) calc(13.8 * var(--unit));
+  }
+  .rack .detail{gap:.58em;font-size:1em}
+  .game:not(.with-tools) .detail{grid-row:span 2;font-size:1.09em}
+  .game:not(.with-tools) #mood{width:4em}
   #mood{width:3.34em}
   #description{font-size:.72em;margin-top:.16em}
   .rack>[data-act=run],.with-tools .rack>[data-act=run]{height:calc(13.8 * var(--unit));font-size:1.27em}
@@ -436,7 +445,8 @@ dialog.help{width:min(95vw,31em)}
   #inbox .task{flex-direction:row;font-size:.85em}
   #inbox .task-data{flex:auto;width:auto}
   #inbox .art-tile{width:1.8em}
-  .rack{grid-template-columns:1fr 36%;align-items:center}
+  .rack{grid-template-columns:1fr 36%;grid-template-rows:calc(13.8 * var(--unit)) calc(12.8 * var(--unit));align-items:center}
+  .game:not(.with-tools) .rack>[data-act=run]{grid-row:span 2}
   #tools{grid-row:2;grid-column:1/-1}
   .rack>[data-act=run],.with-tools .rack>[data-act=run]{font-size:1.04em}
   .rack .detail{font-size:.88em}
@@ -450,3 +460,11 @@ dialog.help{width:min(95vw,31em)}
   #ram .task .task-data{gap:.05em}
   #tools .key small{font-size:.77em}
 }
+@container (max-height:56px) {
+  #inbox .task .art-tile{display:none}
+  #inbox .task{gap:0}
+  #inbox:is([data-count="5"],[data-count="6"],[data-count="7"]) .stats{display:none}
+}
+
+.tips summary{cursor:pointer;color:#39438a;text-align:left;padding:.6em 0;border-top:.1em dashed #cab5ad}
+.split-cost{display:inline-flex;align-items:center;color:#802f04}
