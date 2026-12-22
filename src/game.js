@@ -180,6 +180,23 @@ export class Day {
     return true;
   }
 
+  // One optional timing bonus per whole job. The last 1.5s of base work
+  // compresses to 1s while Focus is active. Rest cannot freeze a bonus.
+  get canSync() {
+    const t = this.get(this.active);
+    return !!t && !this.outcome && !this.rest && !t.synced && t.left <= Math.min(30, t.total / 2);
+  }
+
+  sync() {
+    if (!this.canSync) return false;
+    const t = this.get(this.active);
+    for (const other of this.tasks) if (other.group === t.group) other.synced = true;
+    this.score += 50;
+    this.energy = Math.min(100, this.energy + 4);
+    this.emit('sync',t);
+    return true;
+  }
+
   takeBreak() {
     if (this.outcome || this.rest || this.energy === 100) return false;
     this.rest = 50;

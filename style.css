@@ -362,7 +362,6 @@ dialog.help{width:min(95vw,31em)}
 .launch-content .logo{width:min(100cqw,198cqh)}
 .report h1 .clear{width:min(100cqw,524cqh)}
 .menu,.summary{background:#181844}
-.launch-content .logo,.report h1 .clear,.result .sprite,.window>header .sprite,.insight .sprite,.key .sprite,.split-job .sprite,.branch .sprite{mix-blend-mode:multiply}
 .parts>.mint{background:#7ef6cf}
 .parts>.peach{background:#ffc395}
 .split .branch .scissors{background-color:var(--paper);mix-blend-mode:normal;border-radius:.5em}
@@ -427,4 +426,27 @@ dialog.help{width:min(95vw,31em)}
 @media(max-aspect-ratio:9/17){
   .menu .art{background-size:cover}
   .menu .launcher{bottom:5%}
+}
+
+/* Feedback for live jobs stays inside the task bounds. */
+#ram .task.sync{background:#ffe540;color:#211345;border-color:#fffced;box-shadow:inset 0 0 0 .1em #f69904,0 0 .3em .09em #ffdf2e;cursor:pointer}
+#ram .task.sync .job-state{background:var(--ink);color:#fff145}
+.rack .bonus{background:#fff881}
+.dialog-body input{width:100%;padding:.6em;font:inherit;color:inherit;border:.15em solid;border-radius:.3em;text-align:center}
+#code-error{font-size:.82em;color:#ae204d}
+#code-error:empty{display:none}
+#ram .active .track{background:#fff}
+#ram .queued .track{background:#5457fb}
+#mood .tired{filter:brightness(1.59) saturate(.92);clip-path:polygon(0 15%,21% 12%,31% 0,78% 0,100% 9%,98% 53%,88% 82%,75% 85%,76% 100%,22% 100%,22% 84%,1% 67%)}
+.sprite.scissors{clip-path:polygon(1% 6%,42% 7%,48% 23%,73% 0,94% 1%,93% 14%,71% 37%,98% 37%,98% 59%,58% 62%,43% 99%,1% 97%,0 64%,13% 50%,0 38%)}
+.sprite.folder{clip-path:polygon(1% 17%,10% 3%,39% 3%,55% 19%,85% 19%,97% 38%,83% 98%,2% 98%)}
+.sprite.moon{clip-path:polygon(0 23%,31% 0,99% 0,98% 53%,74% 54%,86% 68%,66% 96%,27% 98%,4% 75%)}
+.sprite.tea{clip-path:polygon(4% 30%,23% 30%,23% 0,56% 0,57% 29%,75% 29%,77% 37%,96% 39%,96% 75%,83% 84%,74% 87%,69% 97%,4% 96%)}
+.sprite.charm,.sprite.tired,.sprite.brain{border-radius:16%}
+@media(max-aspect-ratio:6/5){
+  #ram .task:is(.queued,.active,.sync,.preparing) .job-state:not(:empty){display:block;position:absolute;top:0;right:0;font-size:.64em}
+  #ram .task.size1:is(.queued,.active) .job-state{font-size:.74em}
+  #ram .task.size2:is(.queued,.active) .task-data{align-self:end}
+  #ram .task.size2:is(.queued,.active) .name{font-size:.88em}
+  #ram .task.size3:is(.queued,.active) .name{font-size:.87em}
 }

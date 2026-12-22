@@ -1,6 +1,6 @@
 // Short envelopes instead of decoded audio loops. No audio graph until a gesture.
 const cues = {
-  tap: [570, 740], start: [392, 494, 587, 784], place: [330, 555],
+  sync: [880, 1319, 1760], tap: [570, 740], start: [392, 494, 587, 784], place: [330, 555],
   no: [175, 130], arrival: [660, 880], miss: [290, 230, 160],
   run: [262, 392, 523], finish: [523, 659, 784, 1047], rest: [440, 554, 659],
   focus: [523, 784, 1047, 1319], split: [900, 450, 900],
@@ -32,7 +32,7 @@ export function sound(key) {
   cues[key].forEach((f, i) => note(f, ctx.currentTime + i * step, step * 2, .045, 'square'));
 }
 
-// An original 16-bar arpeggio. Only schedule one beat ahead.
+// An original arpeggio. Only schedule one beat ahead.
 export function music(on) {
   if (!on || !ctx) { clearInterval(timer); timer = 0; return; }
   if (timer) return;

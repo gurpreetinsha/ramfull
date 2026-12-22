@@ -112,6 +112,7 @@ export class Board {
   effects() {
     const d = this.day;
     for (const {type, task} of d.events) {
+      if (type === 'sync') this.notify('Perfect! +50 pts · +4 energy');
       if (type === 'finish') {
         const card = this.cards.get(task.id);
         if (card && !document.body.classList.contains('still')) {
@@ -162,7 +163,8 @@ export class Board {
       put(ui.energy, d.energy + '/100');
       ui.fill.style.transform = 'scaleX(' + d.energy/100 + ')';
       ui.fill.classList.toggle('low',d.energy < 23);
-      ui.mood.innerHTML = icon(d.energy < 23 ? 'tired' : 'charm');
+      const mood = d.energy < 23 ? 'tired' : 'charm';
+      if (!ui.mood.firstElementChild.classList.contains(mood)) ui.mood.innerHTML = icon(mood);
     }
     for (const [id, card] of this.cards) {
       if (!d.get(id)) {
@@ -185,12 +187,13 @@ export class Board {
     }
     const active = d.active === t.id, queued = d.next === t.id;
     const urgent = t.due - d.time <= 100 && t.cost >= 0;
-    const signature = [t.zone, t.at, t.name, active, queued, urgent, this.selected === t.id].join('/');
+    const bonus = active && d.canSync;
+    const signature = [t.zone, t.at, t.name, active, queued, urgent, bonus, this.selected === t.id].join('/');
     if (node.dataset.state !== signature) {
       node.dataset.state = signature;
       const ram = t.zone === 'ram';
-      node.className = ['task', t.icon, 'size' + t.size, active ? 'active' : '',
-        queued ? 'queued' : '', urgent ? 'urgent' : '', this.selected === t.id ? 'selected' : ''].join(' ');
+      node.className = ['task', bonus ? 'sync' : '', t.icon, 'size' + t.size, active ? 'active' : '',
+        queued ? 'queued' : t.prep ? 'preparing' : '', urgent ? 'urgent' : '', this.selected === t.id ? 'selected' : ''].join(' ');
       node.style.gridArea = ram ? `${Math.floor(t.at/COLS)+1} / ${t.at%COLS+1} / span 1 / span ${t.size}` : '';
       node.style.order = t.due;
       node.setAttribute('aria-label', t.name + ', ' + t.size + ' RAM, ' + t.cost + ' energy, ' + t.work + ' work');
@@ -204,7 +207,7 @@ export class Board {
       if (node.parentNode !== zone) zone.append(node);
     }
     put(node.querySelector('.deadline b'), seconds(t.due - d.time));
-    const state = active ? (d.rest ? 'Hold' : 'Run') : queued ? 'Next' : t.zone === 'ram' && t.prep ? seconds(t.prep) : '';
+    const state = bonus ? 'Tap!' : active ? (d.rest ? 'Hold' : 'Run') : queued ? 'Next' : t.zone === 'ram' && t.prep ? seconds(t.prep) : '';
     put(node.querySelector('.job-state'), state);
     if (active) node.querySelector('.track i').style.transform = 'scaleX(' + (1 - t.left/t.total) + ')';
   }
@@ -214,16 +217,19 @@ export class Board {
     const active = !!t && t.id === d.active;
     const queued = !!t && t.id === d.next;
     const tired = !!t && t.cost > d.energy && !d.rest && !active;
-    a.run.disabled = !t || active || tired;
-    put(a.run.querySelector('span'), active ? 'Running' : queued ? 'Unqueue' : d.active || d.rest || t?.prep ? 'Queue' : 'Execute');
+    const bonus = active && d.canSync;
+    const disable = (el, disabled) => { if (el.disabled !== disabled) el.disabled = disabled; };
+    disable(a.run, !t || (active && !bonus) || tired);
+    a.run.classList.toggle('bonus', bonus);
+    put(a.run.querySelector('span'), bonus ? 'Sync!' : active ? 'Running' : queued ? 'Unqueue' : d.active || d.rest || t?.prep ? 'Queue' : 'Execute');
     put(a.run.querySelector('b'), t && !queued && !active ? (t.cost < 0 ? '+' + -t.cost : String(t.cost)) : '');
     a.run.classList.toggle('no-cost', !t || active || queued);
-    a.store.disabled = !t || active || d.count('stored') >= 4;
-    a.split.disabled = !d.pieces(t?.id);
-    a.focus.disabled = !!d.cooldown;
+    disable(a.store, !t || active || d.count('stored') >= 4);
+    disable(a.split, !d.pieces(t?.id));
+    disable(a.focus, !!d.cooldown);
     a.focus.classList.toggle('boost', !!d.focus);
     put(a.focus.querySelector('b'), seconds(d.focus || d.cooldown || 180));
-    a.rest.disabled = d.energy === 100 || !!d.rest;
+    disable(a.rest, d.energy === 100 || !!d.rest);
     put(a.rest.querySelector('b'), d.rest ? seconds(d.rest) : '+25');
     let info = 'Tap a task to load it into RAM';
     if (t) {
@@ -236,6 +242,8 @@ export class Board {
         'Next task in ' + seconds(d.schedule[0].time - d.time) : 'All done! Enjoy the sunset.';
     }
     if (!this.started && t) info = t.name + " · Execute to start";
+    if (active && !t.synced && !d.canSync) info = 'Tap the running card when it glows!';
+    if (d.canSync) info = 'Tap the gold task! +50 pts';
     if (d.rest) info = 'Resting · +' + Math.min(25,100-d.energy) + ' energy in ' + seconds(d.rest);
     put(this.ui.description, info);
   }
@@ -243,6 +251,7 @@ export class Board {
   choose(id, at) {
     const t = this.day.get(id);
     if (!t) return;
+    if (id === this.day.active && this.day.sync()) { this.render(); return; }
     if (t.zone !== 'ram' || at !== undefined) {
       if (!this.day.place(id, at)) return this.reject('No room. Clear a row or offload.');
       this.start();
@@ -259,6 +268,7 @@ export class Board {
     const d = this.day;
     if (key === 'split') return this.openModal('split');
     if (key === 'store') d.offload(this.selected);
+    if (key === 'run' && this.selected === d.active && d.sync()) return this.render();
     if (key === 'run') d.run(this.selected);
     if (key === 'focus') d.concentrate();
     if (key === 'rest') d.takeBreak();
@@ -278,6 +288,7 @@ export class Board {
   key(event) {
     const key = event.key.toLowerCase();
     if (key === 'escape' || key === 'p') return this.openModal('pause');
+    if (key === 's' && this.day.sync()) return this.render();
     const action = { ' ':'run', o:'store', x:'split', f:'focus', r:'rest' }[key];
     if (action) {
       event.preventDefault();

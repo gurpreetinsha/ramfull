@@ -130,3 +130,21 @@ test('a deadline-first policy can clear 500 reproducible days', () => {
   for (let seed = 0; seed < 500; seed++)
     assert.equal(simulate(seed).outcome, 'clear', 'seed ' + seed);
 });
+
+test('sync has a short window, cannot be held by Rest or farmed by splitting', () => {
+  const d = new Day(0);
+  d.split(3);
+  assert.equal(d.sync(),false);
+  step(d,35);
+  assert.ok(d.canSync);
+  d.takeBreak();
+  assert.equal(d.sync(),false);
+  step(d,50);
+  assert.ok(d.sync());
+  assert.equal(d.score,50);
+  assert.equal(d.sync(),false);
+  d.run(d.tasks.find(t => t.part === 2).id);
+  step(d,50);
+  assert.ok(!d.canSync);
+  assert.equal(d.energy,89);
+});

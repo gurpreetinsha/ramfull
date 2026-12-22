@@ -25,7 +25,7 @@ const full = () => document.fullscreenEnabled ? tool('full','expand','Toggle ful
 const audioButton = () => tool('sound',profile.sound ? 'sound' : 'mute',profile.sound ? 'Mute sound' : 'Enable sound');
 const today = () => Number(new Date().toISOString().slice(0,10).replaceAll('-',''));
 const dailyBest = () => profile.date === today() ? profile.daily : 0;
-const shareSeed = new URLSearchParams(location.search).get('day');
+let shareSeed = new URLSearchParams(location.search).get('day');
 const shared = /^\d{1,10}$/.test(shareSeed) && Number(shareSeed) < 2 ** 32;
 
 function notify(message) {
@@ -151,7 +151,9 @@ async function share(day) {
   const url = new URL(location.href);
   url.search = '?day=' + day.seed;
   url.hash = '';
-  const message = `RAM FULL · ${day.score} pts · ${day.work}/10 work · ${day.missed} missed · ${day.bestStreak}× combo\nTry my day! ${url}`;
+  const invite = ['http:', 'https:'].includes(url.protocol) && !['127.0.0.1','localhost'].includes(url.hostname)
+    ? url.href : 'Daily > Enter code > ' + day.seed;
+  const message = `RAM FULL · ${day.score} pts · ${day.work}/10 work · ${day.missed} missed · ${day.bestStreak}× combo\nTry my day! ${invite}`;
   try {
     await navigator.clipboard.writeText(message);
     notify('Challenge copied!');
@@ -163,12 +165,13 @@ function help() {
    <div class="tips">
     <p>${icon('ram')}<span><b>Load</b> · Tap a card to fit it into RAM, or drag it to open slots. Tasks prepare together.</span></p>
     <p>${icon('play')}<span><b>Execute</b> · Select a card and run it. Queue one more while busy. Big jobs earn work. Chores still have deadlines.</span></p>
+    <p>${icon('cup')}<span><b>Sync</b> · Tap a running card when it glows gold to get 50 points and up to 4 energy. One bonus per task.</span></p>
     <p>${icon('save')}<span><b>Offload</b> · Store up to 4 tasks. Restoring costs 2s of prep. Deadlines keep ticking.</span></p>
     <p>${icon('books')}<span><b>Fragment</b> · Split a big job in two. Both parts share one deadline. Keep any work you finish.</span></p>
     <p>${icon('night')}<span><b>Focus</b> · Run 50% faster for 18s. Finish jobs within 12s of each other for combo points.</span></p>
     <p>${icon('zap')}<span><b>Rest</b> · Pause execution for 5s to get 25 energy. Reels and Chai restore energy too. Skip them for free.</span></p>
    </div>
-   <p class="shortcuts">Space run · O offload · X split · F focus · R rest · Esc pause · 1–7 load</p>
+   <p class="shortcuts">Space run · S sync · O offload · X split · F focus · R rest · Esc pause · 1–7 load</p>
    ${button('back','Got it','key yellow wide')}`;
 }
 
@@ -202,7 +205,12 @@ function openModal(type) {
     case 'daily':
       title = icon('calendar') + 'Daily challenge';
       body = `<p>Same day, same tasks for everyone. Beat your score before midnight UTC.</p>
-        <p>${icon('cup')} Today’s best · ${dailyBest()}</p>${button('playDaily','Play daily','key yellow wide')}`;
+        <p>${icon('cup')} Today’s best · ${dailyBest()}</p>${button('playDaily','Play daily','key yellow wide')}${button('code','Enter code','key blue wide')}`;
+      break;
+    case 'code':
+      title = icon('calendar') + 'Enter code';
+      body = '<p>Play a friend’s day</p><input aria-label="Day code" type="text" inputmode="numeric" maxlength="10" placeholder="Day code">' +
+        '<p role="alert" id="code-error"></p>' + button('enterCode','Play challenge','key yellow wide');
       break;
     case 'shared':
       title = icon('cup') + 'Challenge received';
@@ -227,7 +235,7 @@ function openModal(type) {
   dialog.className = 'window ' + type;
   dialog.innerHTML = `<header><span id="dialog-title">${title}</span>${full()}${tool('back','close','Close','key pink')}</header><div class="dialog-body">${body}</div>`;
   if (!dialog.open) dialog.showModal();
-  dialog.querySelector('.dialog-body button')?.focus({preventScroll:true});
+  dialog.querySelector('.dialog-body input, .dialog-body button')?.focus({preventScroll:true});
   dialog.querySelector('.dialog-body').scrollTop = 0;
 }
 
@@ -250,6 +258,16 @@ document.addEventListener('click', e => {
   if (!['start','retry','playDaily','playShared'].includes(action)) play('tap');
   switch (action) {
     case 'start': begin('classic'); break;
+    case 'enterCode': {
+      const value = dialog.querySelector('input').value.trim();
+      if (!/^\d{1,10}$/.test(value) || Number(value) >= 2 ** 32) {
+        dialog.querySelector('#code-error').textContent = 'Check your day code and try again.';
+        break;
+      }
+      shareSeed = value;
+      begin('shared');
+      break;
+    }
     case 'playDaily': begin('daily'); break;
     case 'playShared': begin('shared'); break;
     case 'retry': begin('retry'); break;
@@ -263,7 +281,8 @@ document.addEventListener('click', e => {
       profile[action] = !profile[action];
       if (action === 'music' && profile.music) profile.sound = true;
       save();
-      app.querySelector('[data-do="sound"]')?.replaceWith(...new DOMParser().parseFromString(audioButton(),'text/html').body.children);
+      const soundButton = app.querySelector('[data-do="sound"]');
+      if (soundButton) soundButton.outerHTML = audioButton();
       if (modal === 'settings') {
         openModal('settings');
         dialog.querySelector('[data-do="' + action + '"]').focus();
@@ -284,6 +303,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', () => { if (board && !modal) openModal('pause'); });
 document.addEventListener('keydown', e => {
+  if (modal === 'code' && e.target.tagName === 'INPUT' && e.key === 'Enter') dialog.querySelector('[data-do="enterCode"]').click();
   if (modal || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
   if (board) board.key(e);
   else if (e.key === 'Enter' && !e.target.closest('button')) app.querySelector('.yellow')?.click();
