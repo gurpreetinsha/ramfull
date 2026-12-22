@@ -7,6 +7,7 @@ const app = document.querySelector('#app');
 const dialog = document.querySelector('#modal');
 const toast = document.querySelector('#toast');
 let board, modal = '', mode = '', seed, toastTimer, lastRecord, quote = 0;
+let tutorial = null;
 const profile = { sound:true, music:false, motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
   best:0, games:0, wins:0, combo:0 };
 try { Object.assign(profile, JSON.parse(localStorage.getItem('ramfull-v1'))); } catch { /* Private browsing */ }
@@ -48,6 +49,7 @@ function topbar(night = false) {
 }
 
 function menu() {
+  tutorial = null;
   closeModal();
   board?.destroy();
   board = null;
@@ -75,6 +77,7 @@ function menu() {
 }
 
 function begin(type) {
+  tutorial = null;
   closeModal();
   board?.destroy();
   notify('');
@@ -82,14 +85,16 @@ function begin(type) {
     mode = type;
     seed = type === 'daily' ? today() : type === 'shared' ? Number(shareSeed) : crypto.getRandomValues(new Uint32Array(1))[0];
   }
-  const day = new Day(seed);
+  const day = new Day(seed, {easy:mode === 'classic'});
   app.className = 'game';
-  board = new Board(app, day, {play, notify, openModal, end, mode});
+  board = new Board(app, day, {play, notify, openModal, end, mode, tutorialEvent:advanceTutorial});
+  if (mode === 'classic' && !profile.tutorialDone) startTutorial();
   music(profile.sound && profile.music);
   play('start');
 }
 
 function end(day) {
+  tutorial = null;
   board.destroy();
   board = null;
   music(false);
@@ -144,6 +149,66 @@ function end(day) {
       paper.onanimationend = () => paper.remove();
       app.append(paper);
     }
+  }
+}
+
+
+const lessons = [
+  {title:'Step 1 · Load', text:'Tap <b>Reply to Sam</b> in Incoming. It will be placed in RAM automatically.', target:'[data-id="5"]'},
+  {title:'Step 2 · Select', text:'Tap the <b>Reply to Sam</b> card in Working RAM to select it.', target:'[data-id="5"]'},
+  {title:'Step 3 · Execute', text:'Press <b>Execute</b> to finish the task. The clock begins when you act.', target:'[data-act="run"]'},
+  {title:'Step 4 · Try real work', text:'Select <b>Project code</b> in RAM. Projects add to your work goal.', target:'[data-id="2"]'},
+  {title:'Step 5 · Run the project', text:'Press <b>Execute</b>. When its card turns gold, tap it to <b>Sync</b> for a bonus.', target:'[data-act="run"]'},
+  {title:'You\'re ready!', text:'Keep doing projects to reach <b>10 work</b>. You can miss a few tasks. Use Pause → How to play whenever you need a reminder.', target:''}
+];
+
+function startTutorial() {
+  tutorial = {step:0};
+  board?.pause();
+  updateTutorial();
+}
+
+function updateTutorial() {
+  if (!tutorial || !board) return;
+  const step = lessons[tutorial.step];
+  let guide = document.querySelector('#tutorial-guide');
+  if (!guide) {
+    guide = document.createElement('section');
+    guide.id = 'tutorial-guide';
+    guide.className = 'tutorial-guide';
+    guide.setAttribute('aria-live', 'polite');
+    app.querySelector('.canvas').append(guide);
+  }
+  guide.innerHTML = `<div class="tutorial-step">${step.title}</div><p>${step.text}</p><div class="tutorial-buttons">
+    ${button('tutorialSkip','Skip tutorial','key')}
+    ${tutorial.step === lessons.length-1 ? button('tutorialDone','Start playing','key yellow') : ''}
+    </div>`;
+  app.querySelectorAll('.tutorial-target').forEach(el => el.classList.remove('tutorial-target'));
+  if (step.target) {
+    const target = app.querySelector(step.target);
+    target?.classList.add('tutorial-target');
+  }
+}
+
+function finishTutorial() {
+  tutorial = null;
+  document.querySelector('#tutorial-guide')?.remove();
+  app.querySelectorAll('.tutorial-target').forEach(el => el.classList.remove('tutorial-target'));
+  profile.tutorialDone = true;
+  save();
+  board?.resume();
+}
+
+function advanceTutorial(kind, task) {
+  if (!tutorial || !board) return;
+  const n = tutorial.step;
+  if ((n === 0 && kind === 'place' && task?.key === 'reply') ||
+      (n === 1 && kind === 'select' && task?.key === 'reply') ||
+      (n === 2 && kind === 'run' && task?.key === 'reply') ||
+      (n === 3 && kind === 'select' && task?.key === 'code') ||
+      (n === 4 && kind === 'run' && task?.key === 'code')) {
+    tutorial.step++;
+    updateTutorial();
   }
 }
 
@@ -262,6 +327,7 @@ document.addEventListener('click', e => {
   if (!['start','retry','playDaily','playShared'].includes(action)) play('tap');
   switch (action) {
     case 'start': begin('classic'); break;
+    case 'tutorialSkip': case 'tutorialDone': finishTutorial(); break;
     case 'enterCode': {
       const value = dialog.querySelector('input').value.trim();
       if (!/^\d{1,10}$/.test(value) || Number(value) >= 2 ** 32) {
@@ -308,7 +374,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => { if (board && !modal) openModal('pause'); });
 document.addEventListener('keydown', e => {
   if (modal === 'code' && e.target.tagName === 'INPUT' && e.key === 'Enter') dialog.querySelector('[data-do="enterCode"]').click();
-  if (modal || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+  if (tutorial || modal || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
   if (board) board.key(e);
   else if (e.key === 'Enter' && !e.target.closest('button')) app.querySelector('.yellow')?.click();
 });
