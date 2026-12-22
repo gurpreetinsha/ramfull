@@ -480,3 +480,35 @@ dialog.help{width:min(95vw,31em)}
 
 .tips summary{cursor:pointer;color:#39438a;text-align:left;padding:.6em 0;border-top:.1em dashed #cab5ad}
 .split-cost{display:inline-flex;align-items:center;color:#802f04}
+
+
+/* Short, interactive first-run lesson. Keep target controls above the coach card. */
+.tutorial-guide {
+  position: fixed;
+  z-index: 80;
+  left: 50%;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(92vw, 460px);
+  padding: 1rem 1.2rem;
+  border: 3px solid #29234a;
+  border-radius: 18px;
+  background: #fff7df;
+  color: #282144;
+  box-shadow: 0 12px 0 #24204b, 0 24px 45px #10114577;
+  text-align: left;
+}
+.tutorial-guide .tutorial-step {font-weight: 900; font-size: 1.1rem;}
+.tutorial-guide p {margin: .4rem 0 .85rem; line-height: 1.5;}
+.tutorial-buttons {display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .6rem;}
+.game .tutorial-target {
+  z-index: 81;
+  position: relative;
+  outline: 4px solid #ffe552;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 9px #ffe55255;
+}
+@media (max-width: 600px) {
+  .tutorial-guide {bottom: max(.5rem, env(safe-area-inset-bottom)); padding: .75rem .9rem;}
+  .tutorial-guide p {font-size: .9rem;}
+}
