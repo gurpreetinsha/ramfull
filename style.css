@@ -356,3 +356,75 @@ dialog.help{width:min(95vw,31em)}
   .rack .key>.sprite,.rack .key>.ico{display:none}
   .rack .key b{font-size:.86em}
 }
+
+/* Keep logo sprites inside their boxes even on short landscape displays. */
+.launch-content h1,.report h1{container-type:size;min-height:0}
+.launch-content .logo{width:min(100cqw,198cqh)}
+.report h1 .clear{width:min(100cqw,524cqh)}
+.menu,.summary{background:#181844}
+.launch-content .logo,.report h1 .clear,.result .sprite,.window>header .sprite,.insight .sprite,.key .sprite,.split-job .sprite,.branch .sprite{mix-blend-mode:multiply}
+.parts>.mint{background:#7ef6cf}
+.parts>.peach{background:#ffc395}
+.split .branch .scissors{background-color:var(--paper);mix-blend-mode:normal;border-radius:.5em}
+.detail{display:flex;align-items:center;gap:.55em}
+#inbox .name{font-size:.92em}
+#inbox .task{gap:.28em;padding-inline:.3em}
+#inbox .task>.sprite{width:2.88em}
+#description{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#points{margin-left:auto}
+@media(max-aspect-ratio:6/5){
+  .menu .scene:after{display:none}
+  .menu .art{height:100%;background:url(assets/portrait.webp) center top/cover}
+  .menu .launcher{height:min(52%,94vw);bottom:3%}
+  .menu .canvas,.summary .canvas{max-width:77dvh}
+  .menu .art{background-size:100% 100%}
+  .launcher{font-size:min(4.35vw,2.48dvh);width:min(92%,50dvh)}
+  .rack .key,.rack .key:first-child,.rack .key:nth-child(2){font-size:.86em}
+  .rack .key:first-child,.rack .key:nth-child(2){font-size:1.02em}
+  .rack .key>.sprite{width:1.33em}
+  .rack .key{gap:.16em}
+  .rack .detail{font-size:.71em}
+  #inbox .task>.sprite{width:1.9em;max-height:49%}
+  #inbox .task{gap:.16em;padding:.08em .2em}
+  #inbox .name{font-size:.87em}
+  #inbox .stats{font-size:.82em}
+  #inbox .task-data{gap:.09em}
+  .memory #ram{font-size:1.03em}
+  #ram .task.size2>.sprite{width:1.72em}
+  #ram .job-state{position:static;display:none}
+  #ram .task.active .track{height:10%}
+  #ram .task.active{border-color:#21ba9c}
+  #ram .task.queued{border-color:#6061f8}
+  #mood{width:56%}
+  #energy{font-size:.89em}
+}
+@media(max-aspect-ratio:6/5) and (min-aspect-ratio:9/17){
+  .game .canvas{font-size:2.31dvh}
+  #inbox .task>.sprite{width:1.6em}
+  #inbox .task{font-size:.79em}
+  .battery{font-size:.9em}
+  #mood{width:min(10dvh,56%)}
+  #ram .task{padding-top:.04em}
+  #ram .task-data{gap:.08em}
+  #ram .task>.sprite{max-width:2.25em}
+  .rack .detail{font-size:.8em}
+}
+@media(min-aspect-ratio:3/4) and (max-aspect-ratio:6/5){
+  .hud .brand{display:none}
+  .game .canvas{font-size:min(3.03vw,2.48dvh)}
+  .desk header{height:3.85dvh}
+  #inbox .task{font-size:.89em}
+  #inbox .task>.sprite{width:2.2em}
+  #inbox .task-data{gap:.22em}
+  #ram .task{font-size:.86em}
+  #ram .task.size2{font-size:.8em}
+  #ram .task>.sprite{max-width:2.38em}
+  #ram .task .task-data{gap:0}
+  #ram .task .stats{font-size:.8em}
+  .rack .key,.rack .key:first-child,.rack .key:nth-child(2){font-size:.96em}
+  .rack .key>.sprite{width:1.3em}
+}
+@media(max-aspect-ratio:9/17){
+  .menu .art{background-size:cover}
+  .menu .launcher{bottom:5%}
+}

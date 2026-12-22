@@ -17,9 +17,19 @@ try {
     page.on('pageerror', err => errors.push(err.message));
     page.on('response', r => { if (!r.ok()) errors.push(r.url()); });
     page.setDefaultTimeout(5000);
+    await page.clock.install({time:new Date('2026-01-01T09:00:00Z')});
+    await page.clock.pauseAt(new Date('2026-01-01T09:01:00Z'));
     await page.goto('http://127.0.0.1:8080');
     const shot = async scene => {
-      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        const files = ['board','morning','night','dusk','room','portrait'];
+        await Promise.all(files.map(file => {
+          const image = new Image();
+          image.src = 'assets/' + file + '.webp';
+          return image.decode();
+        }));
+      });
       await page.screenshot({path:'screenshots/' + scene + '-' + width + '.jpg', quality:88, animations:'disabled'});
       const overflow = await page.evaluate(() => [...document.querySelectorAll('.window, .key, .hud, .rack, .launch-content, .result, .name, .detail')].filter(
         el => el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2
@@ -44,6 +54,39 @@ try {
     await page.click('#stored .task');
     await page.keyboard.press('Space');
     assert.equal(await page.locator('#ram .queued').count(),1);
+    await page.keyboard.press('f');
+    await page.keyboard.press('r');
+    await shot('running');
+    await page.clock.runFor(42000);
+    assert.equal(await page.locator('.report h1').getAttribute('aria-label'),'Day failed');
+    await shot('loss');
+    await page.click('[data-do=retry]');
+    assert.equal(await page.locator('#time').textContent(),'03:00');
+    if (width === 1280 || width === 390) {
+      // Drive the same deadline-first policy as the model tests with DOM input.
+      const {Day} = await import('../src/game.js');
+      const model = new Day(193405);
+      await page.goto('http://127.0.0.1:8080/?day=193405');
+      await page.click('[data-do=playShared]');
+      for (let n=0; n<180; n++) {
+        const actions = [];
+        const jobs = model.tasks.filter(t => t.cost >= 0).sort((a,b) => a.due-b.due);
+        for (const t of jobs) if (t.zone === 'inbox' && model.place(t.id)) actions.push(t.id);
+        if (!model.cooldown && jobs.length >= 3 && model.concentrate()) actions.push('focus');
+        const job = jobs.find(t => t.zone === 'ram' && t.id !== model.active);
+        if (!model.active && job && job.cost > model.energy && model.takeBreak()) actions.push('rest');
+        if (job && !model.next && model.run(job.id)) actions.push(job.id,'run');
+        await page.evaluate(steps => {
+          for (const key of steps) document.querySelector('[data-' + (typeof key === 'number' ? 'id' : 'act') + '="' + key + '"]').click();
+        }, actions);
+        for (let j=0;j<10;j++) model.step();
+        await page.clock.runFor(1000);
+        if (n === 141) await shot('evening');
+      }
+      assert.equal(await page.locator('.report h1').getAttribute('aria-label'),'Day clear!');
+      assert.ok((await page.locator('.result-score').textContent()).includes(String(model.score)));
+      await shot('summary');
+    }
     assert.deepEqual(errors,[]);
     await page.close();
   }

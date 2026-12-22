@@ -235,7 +235,7 @@ export class Board {
       info = d.count('stored') ? 'Tap storage to restore a task' : d.schedule.length ?
         'Next task in ' + seconds(d.schedule[0].time - d.time) : 'All done! Enjoy the sunset.';
     }
-    if (!this.started && t) info = t.name + ' · ' + t.work + ' work · Execute to start';
+    if (!this.started && t) info = t.name + " · Execute to start";
     if (d.rest) info = 'Resting · +' + Math.min(25,100-d.energy) + ' energy in ' + seconds(d.rest);
     put(this.ui.description, info);
   }
