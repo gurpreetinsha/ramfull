@@ -148,3 +148,73 @@ test('sync has a short window, cannot be held by Rest or farmed by splitting', (
   assert.ok(!d.canSync);
   assert.equal(d.energy,89);
 });
+
+
+test('Classic gets an energy drink at the start and later, Daily stays unchanged', () => {
+  const classic = new Day(42, {easy:true});
+  const daily = new Day(42);
+  assert.equal(classic.tasks.filter(t => t.key === 'drink').length, 1);
+  assert.equal(classic.schedule.filter(t => t.key === 'drink').length, 1);
+  assert.ok(!daily.tasks.some(t => t.key === 'drink'));
+  assert.ok(!daily.schedule.some(t => t.key === 'drink'));
+  assert.ok(classic.tasks.some(t => t.key === 'scroll'));
+});
+
+test('energy drink restores energy and speeds up execution for exactly 15 seconds', () => {
+  const d = new Day(2, {easy:true});
+  d.schedule = [];
+  d.energy = 50;
+  const drink = d.tasks.find(t => t.key === 'drink');
+  assert.ok(d.place(drink.id));
+  assert.ok(d.run(drink.id));
+  step(d, 19);
+  assert.equal(d.energy, 50);
+  assert.equal(d.drinkBoost, 0);
+  d.step();
+  assert.equal(d.energy, 75);
+  assert.equal(d.drinkBoost, 150);
+  assert.equal(d.cooldown, 0);
+  assert.equal(d.get(drink.id), undefined);
+  assert.ok(d.run(2));
+  step(d, 59);
+  assert.equal(d.get(2).left, 3);
+  d.step();
+  assert.equal(d.get(2), undefined);
+  assert.equal(d.drinkBoost, 90);
+  step(d, 90);
+  assert.equal(d.speedTicks, 0);
+  const lab = d.get(3);
+  d.run(lab.id);
+  d.step();
+  assert.equal(lab.left, lab.total - 2);
+});
+
+test('drink boost caps energy, overlaps with Focus and expires even while resting', () => {
+  const d = new Day(2, {easy:true});
+  d.schedule = [];
+  d.energy = 90;
+  const drink = d.tasks.find(t => t.key === 'drink');
+  d.place(drink.id);
+  d.run(drink.id);
+  step(d, 20);
+  assert.equal(d.energy, 100);
+  d.concentrate();
+  d.run(2);
+  d.step();
+  assert.equal(d.get(2).left, 177);
+  d.takeBreak();
+  step(d, 50);
+  assert.equal(d.get(2).left, 177);
+  assert.equal(d.drinkBoost, 99);
+  assert.equal(d.speedTicks, 129);
+});
+
+test('an ignored energy drink expires without a miss or boost', () => {
+  const d = new Day(9, {easy:true});
+  const drink = d.tasks.find(t => t.key === 'drink');
+  drink.due = 1;
+  d.step();
+  assert.equal(d.missed, 0);
+  assert.equal(d.drinkBoost, 0);
+  assert.equal(d.get(drink.id), undefined);
+});

@@ -1,6 +1,7 @@
 // A day has 1,800 discrete ticks. Wall time, UI, and audio live outside the model.
 export const DAY = 1800, COLS = 6, SLOTS = 24, GOAL = 10, MAX_MISSES = 2;
 export const SIZE = { inbox: 7, stored: 4 };
+export const DRINK_BOOST = 150; // 15 seconds of simulation time.
 
 // Title, sprite, slots, energy, execution seconds, work, preparation seconds.
 // A negative cost is a perk paid on completion. Perks never cost a miss.
@@ -26,7 +27,8 @@ const catalog = {
   data: ['Plot results', 'lab', 3, 14, 6, 1, 3],
   print: ['Print notes', 'books', 3, 11, 5, 0, 2],
   bill: ['Pay bills', 'cash', 2, 5, 3, 0, 1],
-  tea: ['Chai', 'tea', 1, -20, 5, 0, 0]
+  tea: ['Chai', 'tea', 1, -20, 5, 0, 0],
+  drink: ['Energy drink', 'drink', 1, -25, 2, 0, 0]
 };
 
 export const parts = {
@@ -72,24 +74,32 @@ export function canPlace(tasks, at, width, ignoreId) {
 }
 
 export class Day {
-  constructor(seed) {
+  constructor(seed, options = {}) {
     this.seed = seed;
-    this.schedule = plan(seed);
+    this.easy = !!options.easy;
+    this.schedule = plan(seed).map(item => this.easy ? {...item, budget:item.budget + 16} : item);
+    if (this.easy) {
+      // Keep the original seeded Daily/Shared schedule; replace one later
+      // optional break in Classic with another energy drink.
+      const perk = this.schedule.filter(item => catalog[item.key][3] < 0).at(-1);
+      if (perk) perk.key = 'drink';
+    }
     this.time = this.work = this.missed = this.score = this.peak = this.done = 0;
-    this.streak = this.bestStreak = this.focus = this.cooldown = this.rest = 0;
+    this.streak = this.bestStreak = this.focus = this.cooldown = this.rest = this.drinkBoost = 0;
     this.lastDone = -Infinity;
     this.energy = 100;
     this.outcome = '';
     this.events = [];
     this.tasks = [];
     this.serial = 0;
-    this.add('exam', 64, 0);
-    this.add('code', 43, 6);
-    this.add('lab', 34, 14);
-    this.add('wash', 52, 18);
-    this.add('reply', 36);
-    this.add('rent', 47);
+    this.add('exam', this.easy ? 86 : 64, 0);
+    this.add('code', this.easy ? 65 : 43, 6);
+    this.add('lab', this.easy ? 56 : 34, 14);
+    this.add('wash', this.easy ? 74 : 52, 18);
+    this.add('reply', this.easy ? 58 : 36);
+    this.add('rent', this.easy ? 69 : 47);
     this.add('scroll', 20);
+    if (this.easy) this.add('drink', 75);
   }
 
   add(key, budget, at = -1) {
@@ -203,6 +213,9 @@ export class Day {
     return true;
   }
 
+  // Boosts may overlap, but never multiply the execution speed.
+  get speedTicks() { return Math.max(this.focus, this.drinkBoost); }
+
   concentrate() {
     if (this.outcome || this.cooldown) return false;
     this.focus = 180;
@@ -214,6 +227,7 @@ export class Day {
     this.tasks.splice(this.tasks.indexOf(task), 1);
     this.active = null;
     this.energy = Math.min(100, this.energy - Math.min(0, task.cost));
+    if (task.key === 'drink') this.drinkBoost = DRINK_BOOST;
     this.work += task.work;
     if (!this.tasks.some(t => t.group === task.group)) {
       this.done++;
@@ -241,7 +255,7 @@ export class Day {
       groups.add(t.group);
     }
     this.tasks = this.tasks.filter(t => t.due > this.time);
-    if (this.missed > MAX_MISSES) this.outcome = 'deadlines';
+    if (this.missed > (this.easy ? MAX_MISSES + 2 : MAX_MISSES)) this.outcome = 'deadlines';
   }
 
   arrive({ key, budget }) {
@@ -258,6 +272,8 @@ export class Day {
   step() {
     if (this.outcome) return;
     this.time++;
+    const boosted = this.speedTicks > 0;
+    if (this.drinkBoost) this.drinkBoost--;
     if (this.rest) {
       if (!--this.rest) {
         this.energy = Math.min(100, this.energy + 25);
@@ -265,8 +281,8 @@ export class Day {
       }
     } else if (this.active) {
       const t = this.get(this.active);
-      // Half-ticks avoid rounding drift when focus begins or ends mid-task.
-      t.left -= this.focus ? 3 : 2;
+      // Half-ticks avoid rounding drift when a speed boost begins or ends mid-task.
+      t.left -= boosted ? 3 : 2;
       if (t.left <= 0) this.finish(t);
     }
     if (this.focus) this.focus--;

@@ -7,6 +7,7 @@ const app = document.querySelector('#app');
 const dialog = document.querySelector('#modal');
 const toast = document.querySelector('#toast');
 let board, modal = '', mode = '', seed, toastTimer, lastRecord, quote = 0;
+let tutorial = null;
 const profile = { sound:true, music:false, motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
   best:0, games:0, wins:0, combo:0 };
 try { Object.assign(profile, JSON.parse(localStorage.getItem('ramfull-v1'))); } catch { /* Private browsing */ }
@@ -48,6 +49,7 @@ function topbar(night = false) {
 }
 
 function menu() {
+  tutorial = null;
   closeModal();
   board?.destroy();
   board = null;
@@ -67,6 +69,7 @@ function menu() {
           <p>One brain. 24 slots. 180 seconds.</p>
           ${button('start', icon('play') + 'Start day', 'key yellow launch')}
           ${button('help', icon('book') + 'How to play', 'key guide')}
+          ${button('tutorialMenu', 'Play tutorial again', 'key guide')}
         </div>
       </section>
     </div>
@@ -75,6 +78,7 @@ function menu() {
 }
 
 function begin(type) {
+  tutorial = null;
   closeModal();
   board?.destroy();
   notify('');
@@ -82,14 +86,16 @@ function begin(type) {
     mode = type;
     seed = type === 'daily' ? today() : type === 'shared' ? Number(shareSeed) : crypto.getRandomValues(new Uint32Array(1))[0];
   }
-  const day = new Day(seed);
+  const day = new Day(seed, {easy:mode === 'classic'});
   app.className = 'game';
-  board = new Board(app, day, {play, notify, openModal, end, mode});
+  board = new Board(app, day, {play, notify, openModal, end, mode, tutorialEvent:advanceTutorial, tutorialStep:() => tutorial?.step ?? -1});
+  if (mode === 'classic' && !profile.tutorialDone) startTutorial();
   music(profile.sound && profile.music);
   play('start');
 }
 
 function end(day) {
+  tutorial = null;
   board.destroy();
   board = null;
   music(false);
@@ -108,7 +114,7 @@ function end(day) {
   save();
   play(won ? 'clear' : 'lose');
   const loss = {
-    deadlines: 'Three misses. Try the shortest deadlines first.',
+    deadlines: (day.easy ? 'Five misses.' : 'Three misses.') + ' Try the shortest deadlines first.',
     overflow: 'Inbox full. Tap incoming tasks to load them.',
     work: 'Short on work. Prioritize projects and labs.'
   };
@@ -124,7 +130,7 @@ function end(day) {
         <div class="report-content">
           <h1 aria-label="${won ? 'Day clear!' : 'Day failed'}">${won ? icon('clear') : icon('alarm') + 'Day failed!'}</h1>
           ${row('book','Work units',day.work + '/10',day.work >= 10)}
-          ${row('alarm','Missed deadlines',day.missed + '/2',day.missed <= 2)}
+          ${row('alarm','Missed deadlines',day.missed + '/' + (day.easy ? 4 : 2),day.missed <= (day.easy ? 4 : 2))}
           ${row('inbox','Peak queue',day.peak + '/7',day.outcome !== 'overflow')}
           <p class="insight ${won ? 'win' : ''}">${won ? (day.closest ? day.closest.name + ' done with ' + (day.closest.margin / 10) + 's to spare!' : 'All done!') : loss[day.outcome]}</p>
           <div class="result-score">${icon('cup')} ${lastRecord ? 'New best' : 'Score'} ${day.score} · ${day.bestStreak}× combo
@@ -147,6 +153,66 @@ function end(day) {
   }
 }
 
+
+const lessons = [
+  {title:'Step 1 · Load', text:'Tap <b>Reply to Sam</b> in Incoming. It will be placed in RAM automatically.', target:'[data-id="5"]'},
+  {title:'Step 2 · Execute', text:'The task is selected! Press <b>Execute</b> below to run it.', target:'[data-act="run"]'},
+  {title:'Step 3 · Pick a project', text:'Select <b>Project code</b> in Working RAM. Projects earn work units.', target:'[data-id="2"]'},
+  {title:'Step 4 · Queue project', text:'Now press <b>Queue</b> again to queue the project. It will run after the first task.', target:'[data-act="run"]'},
+  {title:'Step 5 · Ready to go', text:'The timer will start when you continue. When the running card turns gold, tap it to <b>Sync</b> for a bonus. Run an <b>Energy drink</b> for +25 energy and 15s of faster tasks. Reach <b>10 work</b> to win!', target:''}
+];
+
+function startTutorial() {
+  tutorial = {step:0};
+  board?.pause();
+  updateTutorial();
+}
+
+function updateTutorial() {
+  if (!tutorial || !board) return;
+  const step = lessons[tutorial.step];
+  let guide = document.querySelector('#tutorial-guide');
+  if (!guide) {
+    guide = document.createElement('section');
+    guide.id = 'tutorial-guide';
+    guide.className = 'tutorial-guide';
+    guide.setAttribute('aria-live', 'polite');
+    app.querySelector('.canvas').append(guide);
+  }
+  guide.innerHTML = `<div class="tutorial-step">${step.title}</div><p>${step.text}</p><div class="tutorial-buttons">
+    ${button('tutorialSkip','Skip tutorial','key')}
+    ${tutorial.step >= 4 ? button('tutorialDone','Start playing','key yellow') : ''}
+    </div>`;
+  app.querySelectorAll('.tutorial-target').forEach(el => el.classList.remove('tutorial-target'));
+  if (step.target) {
+    const target = app.querySelector(step.target);
+    target?.classList.add('tutorial-target');
+  }
+}
+
+function finishTutorial() {
+  tutorial = null;
+  document.querySelector('#tutorial-guide')?.remove();
+  app.querySelectorAll('.tutorial-target').forEach(el => el.classList.remove('tutorial-target'));
+  profile.tutorialDone = true;
+  save();
+  board?.start();
+  board?.resume();
+}
+
+function advanceTutorial(kind, task) {
+  if (!tutorial || !board) return;
+  const n = tutorial.step;
+  if ((n === 0 && kind === 'place' && task?.key === 'reply') ||
+      (n === 1 && kind === 'run' && task?.key === 'reply') ||
+      (n === 2 && kind === 'select' && task?.key === 'code') ||
+      (n === 3 && kind === 'run' && task?.key === 'code')) {
+    tutorial.step++;
+    board?.pause();
+    updateTutorial();
+  }
+}
+
 async function share(day) {
   const url = new URL(location.href);
   url.search = '?day=' + day.seed;
@@ -161,11 +227,12 @@ async function share(day) {
 }
 
 function help() {
-  return `<p>Finish 10 work units by 8 PM. A third missed deadline or an overflowing inbox ends the day.</p>
+  return `<p>Finish 10 work units by 8 PM. Classic mode allows 4 misses; Daily challenges allow 2. An overflowing inbox also ends the day.</p>
    <div class="tips">
     <p>${icon('ram')}<span><b>Load</b> · Tap an incoming card or drag it to open slots. Shorter bars mean less time. A red bar means 10 seconds or less.</span></p>
     <p>${icon('play')}<span><b>Execute</b> · Tap a RAM card to see its deadline. Tap again to run or queue it. Green adds energy. Amber spends it.</span></p>
     <p>${icon('cup')}<span><b>Sync</b> · Tap a gold runner for 50 points and up to 4 energy. Finish jobs within 12s for combos. Chai and Reels are optional.</span></p>
+    <p>${icon('drink')}<span><b>Energy drink (Classic)</b> · This optional 1-slot card runs in 2s, restores up to 25 energy, and makes tasks run 50% faster for 15s. Does not stack with Focus.</span></p>
     <details>
       <summary>Tools after 30 seconds</summary>
       <p>${icon('save')}<span><b>Storage</b> · Appears when a task won’t fit. Swipe a RAM card left or drag it down to offload. Tap to restore with 2s extra prep.</span></p>
@@ -262,6 +329,8 @@ document.addEventListener('click', e => {
   if (!['start','retry','playDaily','playShared'].includes(action)) play('tap');
   switch (action) {
     case 'start': begin('classic'); break;
+    case 'tutorialMenu': begin('classic'); startTutorial(); break;
+    case 'tutorialSkip': case 'tutorialDone': finishTutorial(); break;
     case 'enterCode': {
       const value = dialog.querySelector('input').value.trim();
       if (!/^\d{1,10}$/.test(value) || Number(value) >= 2 ** 32) {
@@ -308,7 +377,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => { if (board && !modal) openModal('pause'); });
 document.addEventListener('keydown', e => {
   if (modal === 'code' && e.target.tagName === 'INPUT' && e.key === 'Enter') dialog.querySelector('[data-do="enterCode"]').click();
-  if (modal || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+  if (tutorial || modal || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
   if (board) board.key(e);
   else if (e.key === 'Enter' && !e.target.closest('button')) app.querySelector('.yellow')?.click();
 });

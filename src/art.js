@@ -41,6 +41,7 @@ const paths = {
   save: '<path fill="#b18df6" stroke="currentColor" stroke-width="1.6" d="M2 2h13l3 3v13H2z"/><path fill="white" stroke="currentColor" d="M6 2h8v6H6zm-1 9h10v7H5z"/><path d="M10 2h2v4h-2z"/>',
   arrow: '<path stroke="currentColor" stroke-linejoin="round" stroke-width="1.6" fill="#c4ebff" d="M7 2h6v8h5l-8 8-8-8h5z"/>',
   zap: '<path stroke="#101044" stroke-width="1.6" fill="#ffe325" stroke-linejoin="round" d="M8 1h8l-4 7h5L6 19l2-8H3z"/>',
+  drink: '<rect x="4" y="2" width="12" height="16" rx="2.5" fill="#a6f3db" stroke="#171a44" stroke-width="1.5"/><path d="M5 5h10M5 16h10" stroke="#171a44" stroke-width="1.2"/><path d="M8 1h4" stroke="#171a44" stroke-width="1.5"/><path d="m10 6-4 5h4l-1 4 5-6h-4l1-3z" fill="#ffcf36" stroke="#171a44" stroke-width=".8" stroke-linejoin="round"/>',
   time: '<circle cx="10" cy="10" r="8" stroke="#111344" stroke-width="1.8" fill="#fffbf6"/><path stroke="#111344" stroke-width="1.7" fill="none" d="M10 5v6h4"/>',
   sand: '<path d="M3 1h14v3l-5 6 5 6v3H3v-3l5-6-5-6z"/><path fill="#ffdc37" d="M5 3h10l-5 6zm0 14h10l-5-6z"/>',
   check: '<path stroke="currentColor" stroke-width="3" fill="none" d="m2 10 5 5L18 4"/>',

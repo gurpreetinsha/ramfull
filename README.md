@@ -2,7 +2,7 @@
 
 **One brain. 24 slots. 180 seconds.**
 
-You're a student running BrainOS. Fit assignments, laundry and messages into memory, get ten units of work done, and keep your day together from 8 AM to 8 PM. A third missed deadline or an overflowing inbox crashes the run.
+You're a student running BrainOS. Fit assignments, laundry and messages into memory, get ten units of work done, and keep your day together from 8 AM to 8 PM. A fifth missed deadline in Classic (third in Daily/Shared) or an overflowing inbox crashes the run.
 
 ## Play
 
@@ -12,11 +12,11 @@ For a portable copy, run `npm run bundle`. Open **dist/RAM-FULL.html** in a mode
 
 ## Your first minute
 
-1. Tap an incoming card to auto-fit it or drag it onto adjacent cells in one row. The first move or execution starts the day. You can inspect RAM first.
+1. Tap an incoming card to auto-fit it or drag it onto adjacent cells in one row. Your first Classic run begins with a guided tutorial; the clock starts after you finish or skip it. Otherwise, the first move or execution starts the day.
 2. Tap a RAM card to see its exact deadline. Its bar shrinks over its lifetime and turns red in the last 10 seconds. Green amounts restore energy. Amber amounts spend it. Red costs exceed your energy.
 3. Tap the selected card again or press **Execute**. Loaded tasks prepare in parallel. You can queue one more job while busy. Tap a queued card again to cancel its place in line.
 4. Tap the running card when it turns gold to **Sync** for 50 points and up to four energy. Finish jobs within 12 seconds of each other to build a combo.
-5. Big jobs count toward the work goal. Chores earn points and still count as misses. Chai and Reels are optional energy boosts. Their expirations are free.
+5. Big jobs count toward the work goal. Chores earn points and still count as misses. Chai and Reels are optional energy boosts. Their expirations are free. In Classic, an Energy drink runs in 2 seconds, restores up to 25 energy, and boosts task execution speed by 50% for 15 seconds. The boost overlaps with Focus without multiplying speed. Daily/Shared challenges keep their original item schedule.
 
 ### After 30 seconds of play
 
