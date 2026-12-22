@@ -336,7 +336,7 @@ dialog.help{width:min(95vw,31em)}
 #mood .sprite{width:100%;display:block}
 .readout{min-width:0}
 #subject{font-size:1.04em}
-#description{margin-top:.25em;font-size:.79em;line-height:1.18;color:var(--muted)}
+#description{margin-top:.25em;font-size:.79em;line-height:1.18;color:var(--muted);text-wrap:balance}
 #points{margin-left:auto;font-size:.8em;white-space:nowrap}
 #tools{display:flex;align-items:stretch;gap:.6em;font-size:.78em}
 #tools .key{background:#edf0ff;flex-direction:column;gap:.18em;padding:.32em .57em .46em;border-width:calc(.72 * var(--line));box-shadow:0 .16em var(--ink),inset 0 -.14em #bcbfe7}
@@ -357,6 +357,12 @@ dialog.help{width:min(95vw,31em)}
 .rack>[data-act=run] .short{color:var(--alarm)}
 .with-tools .rack>[data-act=run]{min-width:22%;font-size:1.06em}
 .many-tools .detail{font-size:.86em}
+@media(aspect-ratio > 6/5){
+  #inbox:is([data-count="6"],[data-count="7"]) .task-data{flex-direction:row;align-items:center;gap:.5em}
+  #inbox:is([data-count="6"],[data-count="7"]) .stats{margin-left:auto;flex:none}
+  #inbox:is([data-count="6"],[data-count="7"]) .art-tile{width:1.45em}
+  #inbox:is([data-count="6"],[data-count="7"]) .task:after{display:none}
+}
 @media(min-aspect-ratio:9/5){
   .game .canvas{height:95%;gap:calc(.86 * var(--unit))}
   .game .task{font-size:.93em}
@@ -393,11 +399,13 @@ dialog.help{width:min(95vw,31em)}
   #inbox .name{font-size:.94em}
   #inbox .task:after{display:none}
   #inbox .job-state{position:absolute;right:0;top:0}
-  #inbox:is([data-count="4"],[data-count="7"]){grid-template-columns:repeat(4,minmax(0,1fr))}
-  #inbox:is([data-count="4"],[data-count="7"]) .task{font-size:.69em}
-  #inbox:is([data-count="5"],[data-count="6"],[data-count="7"]) .art-tile{display:none}
-  #inbox:is([data-count="5"],[data-count="6"],[data-count="7"]) .task{padding:.04em .1em .3em;gap:0}
-  #inbox:is([data-count="5"],[data-count="6"],[data-count="7"]) .task-data{gap:0}
+  /* Reveal the next card at the edge. Horizontal pan scrolls the queue,
+     vertical drag still moves a job into RAM. */
+  #inbox:has(:nth-child(4)){
+    grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:36%;
+    overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:.18em;
+  }
+  #inbox:has(:nth-child(4)) .task{scroll-snap-align:start;touch-action:pan-x}
   .with-storage #inbox .art-tile,.with-tools #inbox .art-tile{width:min(1.8em,3.5dvh)}
   #ram{gap:2% 1.7%;padding:1.8%}
   #ram .task{font-size:1.04em;padding:.15em .4em .36em;gap:.38em}
@@ -447,6 +455,7 @@ dialog.help{width:min(95vw,31em)}
   #inbox .art-tile{width:1.8em}
   .rack{grid-template-columns:1fr 36%;grid-template-rows:calc(13.8 * var(--unit)) calc(12.8 * var(--unit));align-items:center}
   .game:not(.with-tools) .rack>[data-act=run]{grid-row:span 2}
+  .game:not(.with-tools) .rack .detail{font-size:.96em}
   #tools{grid-row:2;grid-column:1/-1}
   .rack>[data-act=run],.with-tools .rack>[data-act=run]{font-size:1.04em}
   .rack .detail{font-size:.88em}
@@ -463,7 +472,6 @@ dialog.help{width:min(95vw,31em)}
 @container (max-height:56px) {
   #inbox .task .art-tile{display:none}
   #inbox .task{gap:0}
-  #inbox:is([data-count="5"],[data-count="6"],[data-count="7"]) .stats{display:none}
 }
 
 .tips summary{cursor:pointer;color:#39438a;text-align:left;padding:.6em 0;border-top:.1em dashed #cab5ad}

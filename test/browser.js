@@ -140,6 +140,33 @@ try {
       assert.ok((await page.locator('.result-score').textContent()).includes(String(model.score)));
       await shot('summary');
     }
+    // Exercise the densest state without depending on the random schedule.
+    // The six-slot project won't fit despite nine empty cells in RAM.
+    await page.evaluate(async () => {
+      const {Day} = await import('/src/game.js');
+      const {Board} = await import('/src/board.js');
+      const day = new Day(1);
+      for (let n=0;n<300;n++) day.step();
+      day.energy = 12;
+      day.add('team',52);
+      day.add('tea',15);
+      day.add('quiz',40);
+      const root = document.createElement('main');
+      root.className = 'game';
+      document.querySelector('main').replaceWith(root);
+      const board = new Board(root,day,{play(){},notify(){}});
+      board.choose(3);
+    });
+    assert.equal(await page.locator('#inbox .task').count(),7);
+    assert.equal(await page.locator('#tools button:visible').count(),4);
+    assert.ok(await page.locator('#storage').isVisible());
+    assert.ok(await page.locator('[data-act=run]').isDisabled());
+    await shot('pressure');
+    await page.click('[data-act=rest]');
+    assert.equal(await page.locator('[data-act=rest] small').textContent(),'Wait 5s');
+    await page.clock.runFor(5000);
+    assert.equal(await page.locator('#energy').textContent(),'37');
+    assert.ok(await page.locator('[data-act=rest]').isHidden());
     assert.deepEqual(errors,[]);
     await page.close();
   }
