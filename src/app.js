@@ -158,8 +158,8 @@ const lessons = [
   {title:'Step 1 · Load', text:'Tap <b>Reply to Sam</b> in Incoming. It will be placed in RAM automatically.', target:'[data-id="5"]'},
   {title:'Step 2 · Execute', text:'The task is selected! Press <b>Execute</b> below to run it.', target:'[data-act="run"]'},
   {title:'Step 3 · Pick a project', text:'Select <b>Project code</b> in Working RAM. Projects earn work units.', target:'[data-id="2"]'},
-  {title:'Step 4 · Execute project', text:'Now press <b>Execute</b> again to queue the project. It will run after the first task.', target:'[data-act="run"]'},
-  {title:'Step 5 · Ready to go', text:'The timer will start when you continue. When the running card turns gold, tap it to <b>Sync</b> for a bonus. Reach <b>10 work</b> to win!', target:''}
+  {title:'Step 4 · Queue project', text:'Now press <b>Queue</b> again to queue the project. It will run after the first task.', target:'[data-act="run"]'},
+  {title:'Step 5 · Ready to go', text:'The timer will start when you continue. When the running card turns gold, tap it to <b>Sync</b> for a bonus. Run an <b>Energy drink</b> for +25 energy and 15s of faster tasks. Reach <b>10 work</b> to win!', target:''}
 ];
 
 function startTutorial() {
@@ -196,6 +196,7 @@ function finishTutorial() {
   app.querySelectorAll('.tutorial-target').forEach(el => el.classList.remove('tutorial-target'));
   profile.tutorialDone = true;
   save();
+  board?.start();
   board?.resume();
 }
 
@@ -231,6 +232,7 @@ function help() {
     <p>${icon('ram')}<span><b>Load</b> · Tap an incoming card or drag it to open slots. Shorter bars mean less time. A red bar means 10 seconds or less.</span></p>
     <p>${icon('play')}<span><b>Execute</b> · Tap a RAM card to see its deadline. Tap again to run or queue it. Green adds energy. Amber spends it.</span></p>
     <p>${icon('cup')}<span><b>Sync</b> · Tap a gold runner for 50 points and up to 4 energy. Finish jobs within 12s for combos. Chai and Reels are optional.</span></p>
+    <p>${icon('drink')}<span><b>Energy drink (Classic)</b> · This optional 1-slot card runs in 2s, restores up to 25 energy, and makes tasks run 50% faster for 15s. Does not stack with Focus.</span></p>
     <details>
       <summary>Tools after 30 seconds</summary>
       <p>${icon('save')}<span><b>Storage</b> · Appears when a task won’t fit. Swipe a RAM card left or drag it down to offload. Tap to restore with 2s extra prep.</span></p>
