@@ -303,7 +303,7 @@ export class Board {
     const t = this.day.get(id);
     if (!t) return;
     const step = this.tutorialStep();
-    if (step >= 0 && !((step === 0 || step === 1) && t.key === 'reply' || step === 3 && t.key === 'code')) return;
+    if (step >= 0 && !(step === 0 && t.key === 'reply' || step === 2 && t.key === 'code')) return;
     if (id === this.day.active && this.day.sync()) { this.render(); return; }
     if (t.zone !== 'ram' || at !== undefined) {
       if (!this.day.place(id, at)) return this.reject(this.available.store ? 'No space. Offload a task.' : 'Make space in one row.');
@@ -331,7 +331,7 @@ export class Board {
     if (key === 'run' && this.selected === d.active && d.sync()) return this.render();
     if (key === 'run') {
       const step = this.tutorialStep();
-      if (step >= 0 && !(step === 2 && d.get(this.selected)?.key === 'reply' || step === 4 && d.get(this.selected)?.key === 'code')) return;
+      if (step >= 0 && !(step === 1 && d.get(this.selected)?.key === 'reply' || step === 3 && d.get(this.selected)?.key === 'code')) return;
       const job = d.get(this.selected);
       if (d.run(this.selected)) this.tutorialEvent('run', job);
     }
